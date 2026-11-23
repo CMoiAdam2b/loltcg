@@ -380,3 +380,634 @@ h3,
 .lol-auth-footer a:hover {
     text-decoration: underline;
 }
+
+/* ===== CARROUSEL DE BOOSTERS ===== */
+.lol-hero {
+    padding: 2.5rem 1rem 4rem;
+    gap: 1.5rem;
+}
+
+.booster-carousel-container {
+    width: 100%;
+    max-width: 1100px;
+    padding: 1.5rem 0 2.5rem;
+    overflow: hidden;
+}
+
+.booster-swiper {
+    overflow: visible;
+    padding: 1rem 0 2rem;
+}
+
+.booster-swiper .swiper-slide {
+    width: 260px;
+    display: flex;
+    justify-content: center;
+    transition:
+        transform 0.4s ease,
+        filter 0.4s ease,
+        opacity 0.4s ease;
+    filter: blur(4px) brightness(0.55);
+    opacity: 0.65;
+    transform: scale(0.84);
+}
+
+.booster-swiper .swiper-slide-active {
+    filter: none;
+    opacity: 1;
+    transform: scale(1.06);
+    z-index: 5;
+}
+
+.booster-swiper .swiper-button-next,
+.booster-swiper .swiper-button-prev {
+    color: var(--lol-gold);
+}
+
+/* Visuel d'un paquet Booster Runeterra */
+.booster-pack {
+    position: relative;
+    width: 245px;
+    height: 390px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid var(--pack-color, var(--lol-gold));
+    box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.75),
+        0 0 22px color-mix(in srgb, var(--pack-color, #c89b3c) 35%, transparent);
+    background: var(--lol-bg-panel);
+    user-select: none;
+}
+
+.booster-pack__crimp {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 18px;
+    z-index: 3;
+    background: repeating-linear-gradient(
+        90deg,
+        rgba(200, 155, 60, 0.35) 0px,
+        rgba(200, 155, 60, 0.35) 3px,
+        rgba(1, 10, 19, 0.85) 3px,
+        rgba(1, 10, 19, 0.85) 6px
+    );
+    border-bottom: 1px solid rgba(200, 155, 60, 0.5);
+}
+
+.booster-pack__crimp--top {
+    top: 0;
+}
+.booster-pack__crimp--bottom {
+    bottom: 0;
+    border-bottom: none;
+    border-top: 1px solid rgba(200, 155, 60, 0.5);
+}
+
+.booster-pack__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+}
+
+.booster-pack__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(1, 10, 19, 0.25) 0%,
+        rgba(1, 10, 19, 0.1) 45%,
+        rgba(1, 10, 19, 0.96) 100%
+    );
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 1.8rem 1rem 2rem;
+    text-align: center;
+}
+
+.booster-pack__region-tag {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--pack-color, var(--lol-cyan));
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+}
+
+.booster-pack__name {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.25rem;
+    color: var(--lol-gold-light);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.booster-pack__count {
+    margin-top: 0.45rem;
+    font-size: 0.78rem;
+    color: var(--lol-text-muted);
+}
+
+.booster-active-meta {
+    max-width: 540px;
+    min-height: 54px;
+}
+
+.booster-active-meta h2 {
+    font-size: 1.35rem;
+    color: var(--lol-gold);
+    margin-bottom: 0.3rem;
+}
+
+.booster-active-meta p {
+    font-size: 0.92rem;
+    color: var(--lol-text-muted);
+}
+
+/* ===== MODALE D'OUVERTURE & DÉCOUPE ===== */
+.booster-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    background: radial-gradient(
+        circle at center,
+        rgba(10, 27, 46, 0.96) 0%,
+        rgba(1, 10, 19, 0.98) 75%
+    );
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    overflow-y: auto;
+}
+
+.booster-modal[hidden] {
+    display: none;
+}
+
+.booster-modal__close {
+    position: fixed;
+    top: 1.5rem;
+    right: 2rem;
+    background: rgba(1, 10, 19, 0.7);
+    border: 1.5px solid var(--lol-gold-dark);
+    color: var(--lol-gold-light);
+    width: 42px;
+    height: 42px;
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    z-index: 20;
+}
+
+.booster-modal__close:hover {
+    border-color: var(--lol-cyan);
+    color: var(--lol-cyan);
+}
+
+.tear-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.tear-instruction {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.05rem;
+    color: var(--lol-gold-light);
+    letter-spacing: 0.08em;
+    text-align: center;
+}
+
+.tear-subhint {
+    font-size: 0.82rem;
+    color: var(--lol-text-muted);
+    margin-top: -0.75rem;
+}
+
+/* Tout le paquet devient la zone tactile/souris */
+.tear-pack {
+    position: relative;
+    width: 290px;
+    height: 460px;
+    user-select: none;
+    touch-action: none;
+    cursor: grab;
+    transition: transform 0.2s ease;
+}
+
+.tear-pack:hover:not(.is-torn) {
+    transform: scale(1.025);
+}
+
+.tear-pack.is-dragging {
+    cursor: grabbing;
+}
+
+.tear-pack__top {
+    position: relative;
+    height: 82px;
+    border-radius: 14px 14px 0 0;
+    overflow: hidden;
+    border: 2px solid var(--pack-color, var(--lol-gold));
+    border-bottom: none;
+    background: #091428;
+    transform-origin: right bottom;
+    will-change: transform, opacity;
+}
+
+.tear-pack__top.is-snapping {
+    transition:
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.35s ease;
+}
+
+.tear-pack__body {
+    position: relative;
+    height: 378px;
+    border-radius: 0 0 14px 14px;
+    overflow: hidden;
+    border: 2px solid var(--pack-color, var(--lol-gold));
+    border-top: none;
+    box-shadow:
+        0 22px 55px rgba(0, 0, 0, 0.85),
+        0 0 35px color-mix(in srgb, var(--pack-color, #c89b3c) 42%, transparent);
+    transition:
+        transform 0.35s ease,
+        box-shadow 0.35s ease;
+}
+
+.tear-pack__top img {
+    width: 290px;
+    height: 460px;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+    pointer-events: none;
+}
+
+.tear-pack__body img {
+    width: 290px;
+    height: 460px;
+    object-fit: cover;
+    object-position: top center;
+    transform: translateY(-82px);
+    display: block;
+    pointer-events: none;
+}
+
+/* Guide visuel lumineux sur la ligne de découpe */
+.tear-guide {
+    position: absolute;
+    top: 80px;
+    left: -10px;
+    right: -10px;
+    height: 6px;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.tear-line {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-top: 2px dashed rgba(240, 230, 210, 0.55);
+}
+
+.tear-progress {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    height: 4px;
+    width: 0%;
+    background: linear-gradient(
+        90deg,
+        var(--lol-gold),
+        var(--lol-cyan),
+        #ffffff
+    );
+    box-shadow:
+        0 0 16px var(--lol-cyan),
+        0 0 6px #ffffff;
+}
+
+.tear-progress.is-snapping {
+    transition: width 0.25s ease;
+}
+
+/* Curseur animé qui indique le sens du geste au repos */
+.tear-ghost-arrow {
+    position: absolute;
+    top: 50%;
+    left: 8%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(1, 10, 19, 0.9);
+    border: 2px solid var(--lol-cyan);
+    color: var(--lol-cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    box-shadow: 0 0 16px rgba(10, 200, 185, 0.75);
+    animation: swipeHint 1.8s ease-in-out infinite;
+}
+
+.tear-pack.is-dragging .tear-ghost-arrow,
+.tear-pack.is-torn .tear-ghost-arrow {
+    opacity: 0;
+    animation: none;
+}
+
+@keyframes swipeHint {
+    0% {
+        left: 6%;
+        opacity: 0;
+        transform: translateY(-50%) scale(0.85);
+    }
+    20% {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+    }
+    80% {
+        left: 82%;
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+    }
+    100% {
+        left: 92%;
+        opacity: 0;
+        transform: translateY(-50%) scale(0.85);
+    }
+}
+
+/* Flash lumineux et déchirure finale */
+.tear-flash {
+    position: absolute;
+    top: 62px;
+    left: -20px;
+    right: -20px;
+    height: 38px;
+    background: radial-gradient(
+        ellipse at center,
+        rgba(10, 200, 185, 0.95) 0%,
+        rgba(200, 155, 60, 0.5) 45%,
+        transparent 75%
+    );
+    opacity: 0;
+    pointer-events: none;
+    z-index: 12;
+}
+
+.tear-pack.is-torn .tear-flash {
+    animation: ripFlash 0.45s ease-out forwards;
+}
+
+@keyframes ripFlash {
+    0% {
+        opacity: 0;
+        transform: scaleX(0.3);
+    }
+    35% {
+        opacity: 1;
+        transform: scaleX(1.15);
+    }
+    100% {
+        opacity: 0;
+        transform: scaleX(1.35);
+    }
+}
+
+.tear-pack.is-torn .tear-pack__top {
+    transition:
+        transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.45s ease;
+    transform: translate(115px, -110px) rotate(26deg) !important;
+    opacity: 0;
+}
+
+.tear-pack.is-torn .tear-pack__body {
+    transform: translateY(18px) scale(0.97);
+    box-shadow: 0 0 45px rgba(10, 200, 185, 0.65);
+}
+
+.tear-pack.is-torn .tear-guide {
+    opacity: 0;
+}
+
+.lol-btn--subtle {
+    background: transparent;
+    border: 1px solid var(--lol-gold-border);
+    color: var(--lol-text-muted);
+    padding: 0.55rem 1.35rem;
+    font-size: 0.78rem;
+}
+
+.lol-btn--subtle:hover {
+    border-color: var(--lol-cyan);
+    color: var(--lol-gold-light);
+}
+
+/* ===== RÉVÉLATION DES 5 CARTES ===== */
+.reveal-stage {
+    width: 100%;
+    max-width: 1220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.8rem;
+}
+
+.reveal-stage[hidden],
+.tear-stage[hidden] {
+    display: none;
+}
+
+.reveal-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.35rem;
+    width: 100%;
+}
+
+.tcg-card {
+    width: 205px;
+    height: 335px;
+    perspective: 1000px;
+    cursor: pointer;
+    animation: cardDropIn 0.45s ease backwards;
+}
+
+@keyframes cardDropIn {
+    from {
+        opacity: 0;
+        transform: translateY(35px) scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.tcg-card__inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-style: preserve-3d;
+}
+
+.tcg-card.is-flipped .tcg-card__inner {
+    transform: rotateY(180deg);
+}
+
+.tcg-card__back,
+.tcg-card__front {
+    position: absolute;
+    inset: 0;
+    border-radius: 11px;
+    backface-visibility: hidden;
+    overflow: hidden;
+}
+
+/* Dos de carte Hextech */
+.tcg-card__back {
+    background: radial-gradient(circle at center, #132a45 0%, #060e1a 100%);
+    border: 2px solid var(--lol-gold);
+    box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.7),
+        inset 0 0 24px rgba(200, 155, 60, 0.2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.tcg-card__back-emblem {
+    width: 68px;
+    height: 68px;
+    border: 2px solid var(--lol-gold);
+    transform: rotate(45deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 16px rgba(200, 155, 60, 0.35);
+}
+
+.tcg-card__back-emblem span {
+    transform: rotate(-45deg);
+    font-family: "Cinzel", Georgia, serif;
+    font-weight: 700;
+    color: var(--lol-gold);
+    font-size: 1.3rem;
+}
+
+.tcg-card__back small {
+    color: var(--lol-text-muted);
+    font-size: 0.74rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+/* Face avant de la carte */
+.tcg-card__front {
+    transform: rotateY(180deg);
+    background: #091428;
+    border: 2.5px solid var(--rarity-color, #9ca3af);
+    box-shadow: 0 0 24px
+        color-mix(in srgb, var(--rarity-color, #9ca3af) 55%, transparent);
+}
+
+.tcg-card__front img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.tcg-card__badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 0.2rem 0.55rem;
+    border-radius: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    z-index: 2;
+}
+
+.tcg-card__badge--new {
+    background: var(--lol-cyan);
+    color: var(--lol-bg-dark);
+}
+
+.tcg-card__badge--dup {
+    background: rgba(1, 10, 19, 0.85);
+    color: var(--lol-gold-light);
+    border: 1px solid var(--lol-gold-dark);
+}
+
+.tcg-card__info {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        transparent 48%,
+        rgba(1, 10, 19, 0.96) 100%
+    );
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0.9rem 0.8rem;
+    text-align: left;
+}
+
+.tcg-card__rarity {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--rarity-color, #9ca3af);
+}
+
+.tcg-card__name {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.08rem;
+    color: var(--lol-gold-light);
+    line-height: 1.2;
+    margin-top: 0.15rem;
+}
+
+.tcg-card__title {
+    font-size: 0.74rem;
+    color: var(--lol-text-muted);
+    margin-top: 0.15rem;
+}
+
+.tcg-card__stats {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.55rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid rgba(200, 155, 60, 0.25);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--lol-gold-light);
+}
+
+.reveal-actions {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}

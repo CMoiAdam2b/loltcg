@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Service;
+
+use App\Entity\Booster;
+use App\Entity\Card;
+use App\Entity\Rarity;
+use App\Entity\User;
+use App\Entity\UserCard;
+use App\Repository\CardRepository;
+use App\Repository\RarityRepository;
+use App\Repository\UserCardRepository;
+use Doctrine\ORM\EntityManagerInterface;
+
+class BoosterOpenerService
+{
+    public function __construct(
+        private CardRepository $cardRepository,
+        private RarityRepository $rarityRepository,
+        private UserCardRepository $userCardRepository,
+        private EntityManagerInterface $entityManager,
+    ) {}
+
+    /**
+     * Tire les cartes du booster, met à jour la collection du joueur et renvoie le détail en tableau.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function open(User $user, Booster $booster): array
+    {
+        $region = $booster->getRegion();
+        $regionCards = $this->cardRepository->findBy(['region' => $region]);
+
+        if (empty($regionCards)) {
+            throw new \RuntimeException('Aucune carte disponible pour cette région.');
+        }
+
+        // Regroupe les cartes de la région par ID de rareté (1 seule requête SQL)
+        $cardsByRarity = [];
+        foreach ($regionCards as $card) {
+            $rarityId = $card->getRarity()->getId();
+            $cardsByRarity[$rarityId][] = $card;
+        }
+
+        // Ne garde que les raretés réellement présentes dans cette région
+        $allRarities = $this->rarityRepository->findBy([], ['ordre' => 'ASC']);
+        $availableRarities = array_values(array_filter(
+            $allRarities,
+            static fn (Rarity $r): bool => !empty($cardsByRarity[$r->getId()])
+        ));
+
+        // Pour la 5e carte : exclut la rareté 1 (Commune) s'il existe des raretés supérieures
+        $guaranteedRarities = array_values(array_filter(
+            $availableRarities,
+            static fn (Rarity $r): bool => $r->getOrdre() > 1
+        ));
+        if (empty($guaranteedRarities)) {
+            $guaranteedRarities = $availableRarities;
+        }
+
+        $nbCartes = $booster->getNbCartes() ?? 5;
+        $drawnCards = [];
+
+        for ($i = 0; $i < $nbCartes; $i++) {
+            $pool = ($i === $nbCartes - 1) ? $guaranteedRarities : $availableRarities;
+            $chosenRarity = $this->pickWeightedRarity($pool);
+
+            $candidates = $cardsByRarity[$chosenRarity->getId()];
+            $drawnCards[] = $candidates[array_rand($candidates)];
+        }
+
+        // Tri croissant de rareté pour garder le suspense sur la dernière carte
+        usort(
+            $drawnCards,
+            static fn (Card $a, Card $b): int => $a->getRarity()->getOrdre() <=> $b->getRarity()->getOrdre()
+        );
+
+        // Enregistrement en base avec cache local anti-doublons sur le même tirage
+        $sessionUserCards = [];
+        $result = [];
+
+        foreach ($drawnCards as $card) {
+            $cardId = $card->getId();
+            $isNew = false;
+
+            if (isset($sessionUserCards[$cardId])) {
+                $userCard = $sessionUserCards[$cardId];
+                $userCard->setQuantite($userCard->getQuantite() + 1);
+            } else {
+                $userCard = $this->userCardRepository->findOneBy([
+                    'user' => $user,
+                    'card' => $card,
+                ]);
+
+                if ($userCard) {
+                    $userCard->setQuantite($userCard->getQuantite() + 1);
+                } else {
+                    $userCard = new UserCard();
+                    $userCard->setUser($user)
+                        ->setCard($card)
+                        ->setQuantite(1);
+                    $this->entityManager->persist($userCard);
+                    $isNew = true;
+                }
+
+                $sessionUserCards[$cardId] = $userCard;
+            }
+
+            $result[] = [
+                'id' => $card->getId(),
+                'nom' => $card->getNom(),
+                'titre' => $card->getTitre(),
+                'image' => $card->getImage(),
+                'attaque' => $card->getAttaque(),
+                'pv' => $card->getPv(),
+                'region' => $card->getRegion()->getNom(),
+                'rarity' => [
+                    'nom' => $card->getRarity()->getNom(),
+                    'ordre' => $card->getRarity()->getOrdre(),
+                    'couleurHex' => $card->getRarity()->getCouleurHex(),
+                ],
+                'isNew' => $isNew,
+                'quantite' => $userCard->getQuantite(),
+            ];
+        }
+
+        $this->entityManager->flush();
+
+        return $result;
+    }
+
+    /**
+     * Tirage aléatoire pondéré sur le champ tauxDrop.
+     *
+     * @param Rarity[] $rarities
+     */
+    private function pickWeightedRarity(array $rarities): Rarity
+    {
+        $totalWeight = 0.0;
+        foreach ($rarities as $rarity) {
+            $totalWeight += $rarity->getTauxDrop();
+        }
+
+        // Precision au centième (gère les taux décimaux comme 2.5%)
+        $roll = random_int(1, max(1, (int) round($totalWeight * 100))) / 100;
+        $cumulative = 0.0;
+
+        foreach ($rarities as $rarity) {
+            $cumulative += $rarity->getTauxDrop();
+            if ($roll <= $cumulative) {
+                return $rarity;
+            }
+        }
+
+        return $rarities[array_key_last($rarities)];
+    }
+}

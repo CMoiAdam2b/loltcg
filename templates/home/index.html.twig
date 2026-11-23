@@ -1,20 +1,471 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Hello HomeController!{% endblock %}
+{% block title %}Boosters — Runeterra TCG{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+{% endblock %}
 
 {% block body %}
-<style>
-    .example-wrapper { margin: 1em auto; max-width: 800px; width: 95%; font: 18px/1.5 sans-serif; }
-    .example-wrapper code { background: #F5F5F5; padding: 2px 6px; }
-</style>
+    <main class="lol-hero">
+        <h1>Ouverture de Boosters</h1>
 
-<div class="example-wrapper">
-    <h1>Hello {{ controller_name }}! ✅</h1>
+        {% if boosters is empty %}
+            <p style="color: var(--lol-text-muted);">Aucun booster disponible pour le moment.</p>
+        {% else %}
+            {# ===== CARROUSEL DE BOOSTERS ===== #}
+            <div class="booster-carousel-container">
+                <div class="swiper booster-swiper" id="booster-swiper">
+                    <div class="swiper-wrapper">
+                        {% for booster in boosters %}
+                            <div
+                                class="swiper-slide"
+                                data-booster-id="{{ booster.id }}"
+                                data-booster-name="{{ booster.nom }}"
+                                data-booster-desc="{{ booster.region.description }}"
+                                data-booster-img="{{ booster.imagePack }}"
+                                data-booster-color="{{ booster.region.couleurHex }}"
+                                data-booster-region="{{ booster.region.nom }}"
+                            >
+                                <div class="booster-pack" style="--pack-color: {{ booster.region.couleurHex }};">
+                                    <div class="booster-pack__crimp booster-pack__crimp--top"></div>
+                                    <img src="{{ booster.imagePack }}" alt="{{ booster.nom }}" class="booster-pack__img" draggable="false">
+                                    <div class="booster-pack__overlay">
+                                        <span class="booster-pack__region-tag">{{ booster.region.nom }}</span>
+                                        <div class="booster-pack__name">{{ booster.nom }}</div>
+                                        <div class="booster-pack__count">{{ booster.nbCartes }} cartes</div>
+                                    </div>
+                                    <div class="booster-pack__crimp booster-pack__crimp--bottom"></div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="swiper-button-prev"></div>
+                    <div class="swiper-button-next"></div>
+                </div>
+            </div>
 
-    This friendly message is coming from:
-    <ul>
-        <li>Your controller at <code>C:/symfony/loltcg/src/Controller/HomeController.php</code></li>
-        <li>Your template at <code>C:/symfony/loltcg/templates/home/index.html.twig</code></li>
-    </ul>
-</div>
+            {# Infos dynamiques du booster au centre #}
+            <div class="booster-active-meta">
+                <h2 id="active-booster-title">{{ boosters[0].nom }}</h2>
+                <p id="active-booster-desc">{{ boosters[0].region.description }}</p>
+            </div>
+
+            {# Bouton conditionnel #}
+            {% if app.user %}
+                <button
+                    type="button"
+                    id="open-booster-btn"
+                    class="lol-btn lol-btn--open"
+                    data-csrf="{{ csrf_token('open_booster') }}"
+                >
+                    Ouvrir le booster
+                </button>
+            {% else %}
+                <a href="{{ path('app_login') }}" class="lol-btn lol-btn--locked">
+                    Veuillez vous connecter pour ouvrir un booster
+                </a>
+            {% endif %}
+        {% endif %}
+    </main>
+
+    {# ===== MODALE DE DÉCOUPE ET RÉVÉLATION ===== #}
+    <div id="booster-modal" class="booster-modal" hidden>
+        <button type="button" id="close-modal-btn" class="booster-modal__close" title="Fermer (Échap)">&times;</button>
+
+        {# Phase 1 : Booster interactif (glisser OU cliquer) #}
+        <div id="tear-stage" class="tear-stage">
+            <p class="tear-instruction">Glisse sur le booster pour le découper</p>
+            <p class="tear-subhint">… ou clique simplement dessus (touche Espace)</p>
+
+            <div id="tear-pack" class="tear-pack">
+                <div id="tear-pack-top" class="tear-pack__top">
+                    <img id="tear-img-top" src="" alt="" draggable="false">
+                </div>
+
+                <div class="tear-guide">
+                    <div class="tear-line">
+                        <div id="tear-progress" class="tear-progress"></div>
+                        <div class="tear-ghost-arrow">➔</div>
+                    </div>
+                </div>
+
+                <div class="tear-flash"></div>
+
+                <div class="tear-pack__body">
+                    <img id="tear-img-body" src="" alt="" draggable="false">
+                    <div class="booster-pack__overlay">
+                        <span id="tear-region-tag" class="booster-pack__region-tag"></span>
+                        <div id="tear-pack-name" class="booster-pack__name"></div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" id="quick-open-btn" class="lol-btn lol-btn--subtle">
+                Ouverture directe
+            </button>
+        </div>
+
+        {# Phase 2 : Les 5 cartes sorties du booster #}
+        <div id="reveal-stage" class="reveal-stage" hidden>
+            <h2 id="reveal-title" style="color: var(--lol-gold);">Clique ou balaie les cartes pour les révéler</h2>
+            <div id="reveal-grid" class="reveal-grid"></div>
+            <div class="reveal-actions">
+                <button type="button" id="reveal-all-btn" class="lol-btn lol-btn--open">Tout révéler (Espace)</button>
+                <button type="button" id="reopen-same-btn" class="lol-btn lol-btn--open">Ouvrir un autre booster</button>
+                <button type="button" id="finish-modal-btn" class="lol-btn lol-btn--locked">Retour aux boosters</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const initBoosterPage = () => {
+                const swiperEl = document.getElementById("booster-swiper");
+                if (!swiperEl || swiperEl.dataset.initialized === "true") return;
+                swiperEl.dataset.initialized = "true";
+
+                const titleEl = document.getElementById("active-booster-title");
+                const descEl = document.getElementById("active-booster-desc");
+                const openBtn = document.getElementById("open-booster-btn");
+
+                let currentBooster = null;
+
+                const syncActiveBooster = (swiperInstance) => {
+                    const activeSlide =
+                        swiperInstance.slides[swiperInstance.activeIndex];
+                    if (!activeSlide) return;
+
+                    currentBooster = {
+                        id: activeSlide.dataset.boosterId,
+                        name: activeSlide.dataset.boosterName,
+                        desc: activeSlide.dataset.boosterDesc,
+                        img: activeSlide.dataset.boosterImg,
+                        color: activeSlide.dataset.boosterColor,
+                        region: activeSlide.dataset.boosterRegion,
+                    };
+
+                    if (titleEl) titleEl.textContent = currentBooster.name;
+                    if (descEl) descEl.textContent = currentBooster.desc;
+                };
+
+                const swiper = new Swiper("#booster-swiper", {
+                    slidesPerView: "auto",
+                    centeredSlides: true,
+                    spaceBetween: 36,
+                    loop: true,
+                    grabCursor: true,
+                    slideToClickedSlide: true,
+                    navigation: {
+                        nextEl: ".swiper-button-next",
+                        prevEl: ".swiper-button-prev",
+                    },
+                    on: {
+                        init() {
+                            syncActiveBooster(this);
+                        },
+                        slideChange() {
+                            syncActiveBooster(this);
+                        },
+                    },
+                });
+
+                if (!openBtn) return;
+
+                const modal = document.getElementById("booster-modal");
+                const tearStage = document.getElementById("tear-stage");
+                const revealStage = document.getElementById("reveal-stage");
+                const tearPack = document.getElementById("tear-pack");
+                const tearPackTop = document.getElementById("tear-pack-top");
+                const tearProgress = document.getElementById("tear-progress");
+                const revealGrid = document.getElementById("reveal-grid");
+
+                const quickOpenBtn = document.getElementById("quick-open-btn");
+                const closeModalBtn = document.getElementById("close-modal-btn");
+                const finishModalBtn = document.getElementById("finish-modal-btn");
+                const revealAllBtn = document.getElementById("reveal-all-btn");
+                const reopenSameBtn = document.getElementById("reopen-same-btn");
+
+                let isDragging = false;
+                let isOpening = false;
+                let startX = 0;
+                let maxTravel = 0;
+                let dragDirection = 1; // 1 = gauche->droite, -1 = droite->gauche
+
+                const resetTearVisuals = (animated = false) => {
+                    tearPackTop.classList.toggle("is-snapping", animated);
+                    tearProgress.classList.toggle("is-snapping", animated);
+                    tearPackTop.style.transform = "";
+                    tearProgress.style.width = "0%";
+                    tearProgress.style.left = "0";
+                    tearProgress.style.right = "auto";
+                };
+
+                const resetTearStage = () => {
+                    isDragging = false;
+                    isOpening = false;
+                    maxTravel = 0;
+
+                    tearPack.classList.remove("is-torn", "is-dragging");
+                    resetTearVisuals(false);
+
+                    tearPack.style.setProperty("--pack-color", currentBooster.color);
+                    document.getElementById("tear-img-top").src = currentBooster.img;
+                    document.getElementById("tear-img-body").src = currentBooster.img;
+                    document.getElementById("tear-region-tag").textContent =
+                        currentBooster.region;
+                    document.getElementById("tear-pack-name").textContent =
+                        currentBooster.name;
+
+                    revealStage.hidden = true;
+                    tearStage.hidden = false;
+                    revealGrid.innerHTML = "";
+                };
+
+                const openModal = () => {
+                    if (!currentBooster) return;
+                    resetTearStage();
+                    modal.hidden = false;
+                };
+
+                const closeModal = () => {
+                    modal.hidden = true;
+                };
+
+                // Cliquer sur le booster déjà centré ouvre directement la modale
+                swiper.on("click", (s) => {
+                    if (
+                        s.clickedSlide &&
+                        s.clickedSlide.classList.contains("swiper-slide-active")
+                    ) {
+                        openModal();
+                    }
+                });
+
+                openBtn.addEventListener("click", openModal);
+                reopenSameBtn.addEventListener("click", resetTearStage);
+                closeModalBtn.addEventListener("click", closeModal);
+                finishModalBtn.addEventListener("click", closeModal);
+
+                // Appel serveur + animation de déchirure finale
+                const triggerOpenBooster = async (animateSliceFirst = false) => {
+                    if (isOpening) return;
+                    isOpening = true;
+                    isDragging = false;
+                    tearPack.classList.remove("is-dragging");
+
+                    // Lance la requête serveur en parallèle de l'animation pour zéro temps mort
+                    const fetchPromise = fetch(`/booster/${currentBooster.id}/open`, {
+                        method: "POST",
+                        headers: {
+                            "X-CSRF-TOKEN": openBtn.dataset.csrf,
+                            Accept: "application/json",
+                        },
+                    }).then(async (res) => ({ ok: res.ok, data: await res.json() }));
+
+                    if (animateSliceFirst) {
+                        tearProgress.classList.add("is-snapping");
+                        tearProgress.style.width = "100%";
+                        await new Promise((r) => setTimeout(r, 180));
+                    } else {
+                        tearProgress.style.width = "100%";
+                    }
+
+                    tearPack.classList.add("is-torn");
+
+                    try {
+                        const [result] = await Promise.all([
+                            fetchPromise,
+                            new Promise((r) => setTimeout(r, 460)),
+                        ]);
+
+                        if (!result.ok) {
+                            alert(
+                                result.data.error ||
+                                    "Erreur lors de l'ouverture du booster.",
+                            );
+                            closeModal();
+                            return;
+                        }
+
+                        renderCards(result.data.cards);
+                        tearStage.hidden = true;
+                        revealStage.hidden = false;
+                    } catch (err) {
+                        alert("Impossible de contacter le serveur.");
+                        closeModal();
+                    }
+                };
+
+                quickOpenBtn.addEventListener("click", () => triggerOpenBooster(true));
+
+                // Glisser N'IMPORTE OÙ sur le booster (ou simple clic dessus)
+                tearPack.addEventListener("pointerdown", (e) => {
+                    if (isOpening) return;
+                    isDragging = true;
+                    startX = e.clientX;
+                    maxTravel = 0;
+
+                    tearPack.classList.add("is-dragging");
+                    tearPackTop.classList.remove("is-snapping");
+                    tearProgress.classList.remove("is-snapping");
+                    tearPack.setPointerCapture(e.pointerId);
+                });
+
+                tearPack.addEventListener("pointermove", (e) => {
+                    if (!isDragging || isOpening) return;
+
+                    const deltaX = e.clientX - startX;
+                    const absDelta = Math.abs(deltaX);
+                    maxTravel = Math.max(maxTravel, absDelta);
+
+                    const packWidth = tearPack.getBoundingClientRect().width;
+                    // Seuil confortable : 45 % de la largeur du paquet suffit
+                    const progress = Math.min(1, absDelta / (packWidth * 0.45));
+
+                    dragDirection = deltaX >= 0 ? 1 : -1;
+
+                    // Fait partir la barre lumineuse dans le sens du geste
+                    if (dragDirection === 1) {
+                        tearProgress.style.left = "0";
+                        tearProgress.style.right = "auto";
+                        tearPackTop.style.transformOrigin = "right bottom";
+                    } else {
+                        tearProgress.style.left = "auto";
+                        tearProgress.style.right = "0";
+                        tearPackTop.style.transformOrigin = "left bottom";
+                    }
+
+                    tearProgress.style.width = `${Math.round(progress * 100)}%`;
+
+                    // Soulève et incline le haut du booster en temps réel pendant le glissement
+                    const liftY = -progress * 18;
+                    const shiftX = dragDirection * progress * 14;
+                    const tilt = dragDirection * progress * 8;
+                    tearPackTop.style.transform = `translate(${shiftX}px, ${liftY}px) rotate(${tilt}deg)`;
+
+                    if (progress >= 1) {
+                        triggerOpenBooster(false);
+                    }
+                });
+
+                const handlePointerEnd = () => {
+                    if (!isDragging || isOpening) return;
+                    isDragging = false;
+                    tearPack.classList.remove("is-dragging");
+
+                    // Si l'utilisateur a fait un simple clic (mouvement < 10 px), on ouvre directement !
+                    if (maxTravel < 10) {
+                        triggerOpenBooster(true);
+                        return;
+                    }
+
+                    // Sinon retour doux en position initiale
+                    resetTearVisuals(true);
+                };
+
+                tearPack.addEventListener("pointerup", handlePointerEnd);
+                tearPack.addEventListener("pointercancel", handlePointerEnd);
+
+                // Construction des 5 cartes (clic OU balayage en maintenant le clic)
+                let isSwipingCards = false;
+                revealGrid.addEventListener("pointerdown", () => {
+                    isSwipingCards = true;
+                });
+                window.addEventListener("pointerup", () => {
+                    isSwipingCards = false;
+                });
+
+                const flipAllCards = () => {
+                    const unflipped = revealGrid.querySelectorAll(
+                        ".tcg-card:not(.is-flipped)",
+                    );
+                    unflipped.forEach((cardEl, idx) => {
+                        setTimeout(() => cardEl.classList.add("is-flipped"), idx * 85);
+                    });
+                    return unflipped.length;
+                };
+
+                const renderCards = (cards) => {
+                    revealGrid.innerHTML = "";
+
+                    cards.forEach((card, index) => {
+                        const el = document.createElement("div");
+                        el.className = "tcg-card";
+                        el.style.animationDelay = `${index * 75}ms`;
+                        el.style.setProperty("--rarity-color", card.rarity.couleurHex);
+
+                        const badgeHtml = card.isNew
+                            ? `<span class="tcg-card__badge tcg-card__badge--new">Nouveau</span>`
+                            : `<span class="tcg-card__badge tcg-card__badge--dup">x${card.quantite}</span>`;
+
+                        el.innerHTML = `
+                    <div class="tcg-card__inner">
+                        <div class="tcg-card__back">
+                            <div class="tcg-card__back-emblem"><span>R</span></div>
+                            <small>Cliquer</small>
+                        </div>
+                        <div class="tcg-card__front">
+                            ${badgeHtml}
+                            <img src="${card.image}" alt="${card.nom}" draggable="false">
+                            <div class="tcg-card__info">
+                                <span class="tcg-card__rarity">${card.rarity.nom}</span>
+                                <div class="tcg-card__name">${card.nom}</div>
+                                <div class="tcg-card__title">${card.titre ?? ""}</div>
+                                <div class="tcg-card__stats">
+                                    <span>ATK ${card.attaque ?? "-"}</span>
+                                    <span>PV ${card.pv ?? "-"}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                        el.addEventListener("click", () =>
+                            el.classList.add("is-flipped"),
+                        );
+                        el.addEventListener("pointerenter", () => {
+                            if (isSwipingCards) el.classList.add("is-flipped");
+                        });
+                        revealGrid.appendChild(el);
+                    });
+                };
+
+                revealAllBtn.addEventListener("click", flipAllCards);
+
+                // Raccourcis clavier propres (Espace = avancer / Échap = fermer)
+                if (window.__lolTcgKeyHandler) {
+                    document.removeEventListener("keydown", window.__lolTcgKeyHandler);
+                }
+
+                window.__lolTcgKeyHandler = (e) => {
+                    if (modal.hidden) return;
+
+                    if (e.key === "Escape") {
+                        closeModal();
+                    } else if (e.code === "Space") {
+                        e.preventDefault();
+                        if (!tearStage.hidden) {
+                            triggerOpenBooster(true);
+                        } else if (!revealStage.hidden) {
+                            const remaining = flipAllCards();
+                            if (remaining === 0) {
+                                resetTearStage();
+                            }
+                        }
+                    }
+                };
+
+                document.addEventListener("keydown", window.__lolTcgKeyHandler);
+            };
+
+            document.addEventListener("DOMContentLoaded", initBoosterPage);
+            document.addEventListener("turbo:load", initBoosterPage);
+        })();
+    </script>
 {% endblock %}
