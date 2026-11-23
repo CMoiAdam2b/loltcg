@@ -45,16 +45,19 @@
             <div class="lol-nav-links">
                 <a href="{{ path('app_home') }}" class="lol-nav-link">Boosters</a>
                 <a href="{{ path('app_catalogue') }}" class="lol-nav-link">Toutes les cartes</a>
-                {% if is_granted('ROLE_ADMIN') %}
-                    <a href="{{ path('app_admin_card_index') }}" class="lol-nav-link" style="color: var(--lol-gold);">Admin</a>
+                {% if app.user %}
+                    <a href="{{ path('app_deck_index') }}" class="lol-nav-link" style="color: var(--lol-cyan);">Combat</a>
                 {% endif %}
-
+                {% if is_granted('ROLE_ADMIN') %}
+                    <a href="{{ path('admin') }}" class="lol-nav-link" style="color: var(--lol-gold);">Admin</a>
+                {% endif %}
                 {% if app.user %}
                     <a href="{{ path('app_logout') }}" class="lol-nav-link lol-nav-link--logout">Déconnexion</a>
                 {% else %}
                     <a href="{{ path('app_login') }}" class="lol-nav-link">Connexion</a>
                     <a href="{{ path('app_register') }}" class="lol-nav-cta">Inscription</a>
                 {% endif %}
+                
             </div>
         </nav>
         {% block body %}{% endblock %}

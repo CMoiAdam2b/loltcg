@@ -1,0 +1,248 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ isNew ? 'Nouveau Deck' : 'Modifier ' ~ deck.nom }} — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main class="collection-page">
+        <header class="collection-header">
+            <div>
+                <h1>{{ isNew ? 'Créer un Deck' : 'Modifier le Deck' }}</h1>
+                <p class="collection-subtitle">Clique sur 4 champions de ta collection pour composer ton équipe</p>
+            </div>
+            <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle">← Retour aux decks</a>
+        </header>
+
+        {% if error %}
+            <div class="lol-alert-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" id="deck-builder-form" class="deck-builder">
+            <input type="hidden" name="_token" value="{{ csrf_token('deck_form') }}">
+            <div id="deck-hidden-inputs"></div>
+
+            {# Panneau du haut : nom + 4 emplacements en temps réel #}
+            <section class="deck-workbench">
+                <div class="deck-workbench__top">
+                    <div class="lol-form-group" style="margin: 0; flex: 1; min-width: 240px;">
+                        <label for="deck-nom">Nom du deck</label>
+                        <input
+                            type="text"
+                            id="deck-nom"
+                            name="nom"
+                            class="lol-input"
+                            value="{{ deck.nom }}"
+                            placeholder="Ex : Escouade de Noxus"
+                            required
+                            minlength="2"
+                            maxlength="100"
+                        >
+                    </div>
+
+                    <div class="deck-workbench__status">
+                        <span id="deck-count-label" class="deck-count-pill">0 / 4 champions</span>
+                        <span id="deck-synergy-preview" class="deck-synergy-badge deck-synergy-badge--none">
+                            Astuce : 2+ champions d'une région = +10% ATK
+                        </span>
+                    </div>
+
+                    <button type="submit" id="deck-submit-btn" class="lol-btn lol-btn--open" disabled>
+                        {{ isNew ? 'Valider le deck' : 'Enregistrer' }}
+                    </button>
+                </div>
+
+                <div class="deck-slots-preview" id="deck-slots-preview">
+                    <div class="deck-slot deck-slot--empty">Slot 1</div>
+                    <div class="deck-slot deck-slot--empty">Slot 2</div>
+                    <div class="deck-slot deck-slot--empty">Slot 3</div>
+                    <div class="deck-slot deck-slot--empty">Slot 4</div>
+                </div>
+            </section>
+
+            {# Filtre rapide par région côté client (ne perd pas ta sélection en cours) #}
+            <div class="filter-bar" id="builder-region-filters">
+                <button type="button" class="filter-pill is-active" data-filter-region="all">Toutes les régions</button>
+                {% for region in regions %}
+                    <button
+                        type="button"
+                        class="filter-pill"
+                        data-filter-region="{{ region.slug }}"
+                        style="--pill-color: {{ region.couleurHex }};"
+                    >
+                        <span class="filter-pill__dot"></span>
+                        {{ region.nom }}
+                    </button>
+                {% endfor %}
+            </div>
+
+            {# Grille cliquable des cartes possédées #}
+            <div class="cards-grid" id="builder-cards-grid">
+                {% for uc in userCards %}
+                    {% set card = uc.card %}
+                    <article
+                        class="tcg-grid-card deck-pickable"
+                        data-card-id="{{ card.id }}"
+                        data-card-name="{{ card.nom }}"
+                        data-card-img="{{ card.image }}"
+                        data-card-atk="{{ card.attaque }}"
+                        data-card-pv="{{ card.pv }}"
+                        data-card-region-slug="{{ card.region.slug }}"
+                        data-card-region-name="{{ card.region.nom }}"
+                        data-card-rarity-color="{{ card.rarity.couleurHex }}"
+                        style="--rarity-color: {{ card.rarity.couleurHex }};"
+                    >
+                        <span class="deck-pickable__check">✓</span>
+                        <span class="tcg-grid-card__region" style="--region-color: {{ card.region.couleurHex }};">
+                            {{ card.region.nom }}
+                        </span>
+
+                        <img src="{{ card.image }}" alt="{{ card.nom }}" loading="lazy">
+
+                        <div class="tcg-card__info">
+                            <span class="tcg-card__rarity">{{ card.rarity.nom }}</span>
+                            <div class="tcg-card__name">{{ card.nom }}</div>
+                            <div class="tcg-card__stats">
+                                <span>ATK {{ card.attaque }}</span>
+                                <span>PV {{ card.pv }}</span>
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        </form>
+    </main>
+
+    <script>
+(() => {
+    const initDeckBuilder = () => {
+        const form = document.getElementById('deck-builder-form');
+        if (!form || form.dataset.initialized === 'true') return;
+        form.dataset.initialized = 'true';
+
+        const preselected = {{ selectedIds|json_encode|raw }};
+        const cardEls = Array.from(document.querySelectorAll('.deck-pickable'));
+        const slotsContainer = document.getElementById('deck-slots-preview');
+        const hiddenInputs = document.getElementById('deck-hidden-inputs');
+        const countLabel = document.getElementById('deck-count-label');
+        const synergyPreview = document.getElementById('deck-synergy-preview');
+        const submitBtn = document.getElementById('deck-submit-btn');
+
+        const selected = [];
+        const cardById = new Map();
+
+        cardEls.forEach((el) => {
+            const data = {
+                id: parseInt(el.dataset.cardId, 10),
+                name: el.dataset.cardName,
+                img: el.dataset.cardImg,
+                atk: el.dataset.cardAtk,
+                pv: el.dataset.cardPv,
+                regionName: el.dataset.cardRegionName,
+                rarityColor: el.dataset.cardRarityColor,
+                el,
+            };
+            cardById.set(data.id, data);
+
+            el.addEventListener('click', () => toggleCard(data.id));
+        });
+
+        preselected.forEach((id) => {
+            if (cardById.has(id) && selected.length < 4) {
+                selected.push(id);
+            }
+        });
+
+        const toggleCard = (id) => {
+            const idx = selected.indexOf(id);
+            if (idx !== -1) {
+                selected.splice(idx, 1);
+            } else {
+                if (selected.length >= 4) return;
+                selected.push(id);
+            }
+            renderState();
+        };
+
+        const renderState = () => {
+            // Met à jour l'état visuel des cartes de la grille
+            cardEls.forEach((el) => {
+                const id = parseInt(el.dataset.cardId, 10);
+                el.classList.toggle('is-selected', selected.includes(id));
+            });
+
+            // Reconstruit les 4 emplacements du haut et les inputs cachés
+            slotsContainer.innerHTML = '';
+            hiddenInputs.innerHTML = '';
+            const regionCounts = {};
+
+            for (let i = 0; i < 4; i++) {
+                const cardId = selected[i];
+                if (cardId && cardById.has(cardId)) {
+                    const card = cardById.get(cardId);
+                    regionCounts[card.regionName] = (regionCounts[card.regionName] || 0) + 1;
+
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'cards[]';
+                    input.value = card.id;
+                    hiddenInputs.appendChild(input);
+
+                    const slot = document.createElement('div');
+                    slot.className = 'deck-slot deck-slot--filled';
+                    slot.style.setProperty('--rarity-color', card.rarityColor);
+                    slot.title = 'Cliquer pour retirer';
+                    slot.innerHTML = `
+                        <img src="${card.img}" alt="${card.name}">
+                        <div class="deck-slot__meta">
+                            <strong>${card.name}</strong>
+                            <span>${card.atk} ATK · ${card.pv} PV</span>
+                        </div>
+                        <span class="deck-slot__remove">&times;</span>
+                    `;
+                    slot.addEventListener('click', () => toggleCard(card.id));
+                    slotsContainer.appendChild(slot);
+                } else {
+                    const emptySlot = document.createElement('div');
+                    emptySlot.className = 'deck-slot deck-slot--empty';
+                    emptySlot.textContent = `Champion ${i + 1}`;
+                    slotsContainer.appendChild(emptySlot);
+                }
+            }
+
+            // Compteur & bouton de validation
+            countLabel.textContent = `${selected.length} / 4 champions`;
+            countLabel.classList.toggle('is-ready', selected.length === 4);
+            submitBtn.disabled = selected.length !== 4;
+
+            // Prévisualisation de la synergie régionale
+            const matchedRegion = Object.keys(regionCounts).find((r) => regionCounts[r] >= 2);
+            if (matchedRegion) {
+                synergyPreview.textContent = `⚡ Synergie ${matchedRegion} active (+10% ATK)`;
+                synergyPreview.classList.remove('deck-synergy-badge--none');
+            } else {
+                synergyPreview.textContent = 'Astuce : 2+ champions d\'une région = +10% ATK';
+                synergyPreview.classList.add('deck-synergy-badge--none');
+            }
+        };
+
+        // Filtres par région instantanés côté client
+        const filterBtns = document.querySelectorAll('#builder-region-filters [data-filter-region]');
+        filterBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach((b) => b.classList.remove('is-active'));
+                btn.classList.add('is-active');
+                const target = btn.dataset.filterRegion;
+
+                cardEls.forEach((el) => {
+                    el.style.display = (target === 'all' || el.dataset.cardRegionSlug === target) ? '' : 'none';
+                });
+            });
+        });
+
+        renderState();
+    };
+
+    document.addEventListener('DOMContentLoaded', initDeckBuilder);
+    document.addEventListener('turbo:load', initDeckBuilder);
+})();
+</script>
+{% endblock %}

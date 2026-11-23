@@ -1252,3 +1252,786 @@ h3,
     gap: 1.4rem;
     color: var(--lol-text-muted);
 }
+
+/* ===== DECK BUILDER & MES DECKS ===== */
+.decks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 1.6rem;
+}
+
+.deck-card {
+    background: linear-gradient(
+        180deg,
+        rgba(9, 20, 40, 0.94) 0%,
+        rgba(1, 10, 19, 0.97) 100%
+    );
+    border: 1.5px solid var(--lol-gold-dark);
+    padding: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+
+.deck-card__title {
+    font-size: 1.2rem;
+    color: var(--lol-gold-light);
+    margin-bottom: 0.35rem;
+}
+
+.deck-synergy-badge {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 0.22rem 0.6rem;
+    border-radius: 4px;
+    background: rgba(10, 200, 185, 0.16);
+    border: 1px solid var(--lol-cyan);
+    color: var(--lol-cyan);
+}
+
+.deck-synergy-badge--none {
+    background: rgba(160, 155, 140, 0.08);
+    border-color: var(--lol-gold-border);
+    color: var(--lol-text-muted);
+}
+
+.deck-card__slots {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.55rem;
+}
+
+.deck-mini-card {
+    position: relative;
+    height: 140px;
+    border-radius: 7px;
+    overflow: hidden;
+    border: 1.5px solid var(--rarity-color, var(--lol-gold));
+}
+
+.deck-mini-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.deck-mini-card__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        transparent 40%,
+        rgba(1, 10, 19, 0.96) 100%
+    );
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0.4rem;
+    font-size: 0.68rem;
+}
+
+.deck-mini-card__overlay strong {
+    color: var(--lol-gold-light);
+    font-size: 0.75rem;
+}
+
+.deck-mini-card__overlay span {
+    color: var(--lol-text-muted);
+}
+
+.deck-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+}
+
+.deck-btn-fight {
+    padding: 0.65rem 1.3rem;
+    font-size: 0.82rem;
+    flex: 1;
+}
+
+.lol-btn--danger {
+    background: rgba(200, 75, 60, 0.15);
+    border: 1px solid var(--lol-danger);
+    color: #fca5a5;
+    padding: 0.55rem 1rem;
+    font-size: 0.76rem;
+}
+
+.lol-btn--danger:hover {
+    background: var(--lol-danger);
+    color: #ffffff;
+}
+
+/* Workbench de création de deck */
+.deck-workbench {
+    position: sticky;
+    top: 76px;
+    z-index: 40;
+    background: rgba(6, 15, 30, 0.97);
+    border: 1.5px solid var(--lol-gold-dark);
+    padding: 1.25rem;
+    margin-bottom: 1.8rem;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+}
+
+.deck-workbench__top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-end;
+    margin-bottom: 1.1rem;
+}
+
+.deck-workbench__status {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    align-items: flex-start;
+}
+
+.deck-count-pill {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--lol-gold);
+}
+
+.deck-count-pill.is-ready {
+    color: var(--lol-cyan);
+}
+
+#deck-submit-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.deck-slots-preview {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.85rem;
+}
+
+.deck-slot {
+    height: 92px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.deck-slot--empty {
+    border: 1.5px dashed var(--lol-gold-border);
+    color: var(--lol-text-muted);
+    font-size: 0.82rem;
+    background: rgba(1, 10, 19, 0.65);
+}
+
+.deck-slot--filled {
+    border: 2px solid var(--rarity-color, var(--lol-cyan));
+    cursor: pointer;
+    justify-content: flex-start;
+    padding: 0.5rem;
+    gap: 0.7rem;
+    background: #091428;
+}
+
+.deck-slot--filled img {
+    width: 56px;
+    height: 76px;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 5px;
+    flex-shrink: 0;
+}
+
+.deck-slot__meta {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.76rem;
+    color: var(--lol-text-muted);
+}
+
+.deck-slot__meta strong {
+    color: var(--lol-gold-light);
+    font-size: 0.88rem;
+}
+
+.deck-slot__remove {
+    position: absolute;
+    top: 4px;
+    right: 7px;
+    font-size: 1.1rem;
+    color: #fca5a5;
+}
+
+/* Cartes sélectionnables dans la grille */
+.deck-pickable {
+    cursor: pointer;
+}
+
+.deck-pickable__check {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--lol-cyan);
+    color: var(--lol-bg-dark);
+    font-weight: 900;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 12px var(--lol-cyan);
+}
+
+.deck-pickable.is-selected {
+    border-color: var(--lol-cyan);
+    box-shadow: 0 0 26px rgba(10, 200, 185, 0.7);
+    transform: translateY(-4px);
+}
+
+.deck-pickable.is-selected .deck-pickable__check {
+    display: flex;
+}
+
+/* ===== PRÉPARATION & ARÈNE DE COMBAT 4V4 ===== */
+.prepare-deck-preview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    max-width: 760px;
+}
+
+.opponent-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.1rem;
+}
+
+.opponent-card {
+    background: linear-gradient(
+        180deg,
+        rgba(9, 20, 40, 0.94) 0%,
+        rgba(1, 10, 19, 0.97) 100%
+    );
+    border: 1.5px solid var(--opp-color, var(--lol-gold-dark));
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.opponent-card--random {
+    border-color: var(--lol-cyan);
+    box-shadow: 0 0 22px rgba(10, 200, 185, 0.22);
+}
+
+.opponent-card__tag {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--opp-color, var(--lol-cyan));
+    font-weight: 700;
+}
+
+.opponent-card h3 {
+    font-size: 1.12rem;
+    color: var(--lol-gold-light);
+    margin: 0.25rem 0 0.45rem;
+}
+
+.opponent-card p {
+    font-size: 0.82rem;
+    color: var(--lol-text-muted);
+    line-height: 1.4;
+}
+
+/* ARÈNE */
+.arena-page {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 1.75rem 1.25rem 3.5rem;
+}
+
+.arena-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem 1.4rem;
+    background: rgba(9, 20, 40, 0.9);
+    border: 1.5px solid var(--lol-gold-dark);
+    margin-bottom: 1.8rem;
+}
+
+.arena-team-badge {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.arena-team-badge--right {
+    align-items: flex-end;
+    text-align: right;
+}
+
+.arena-team-badge strong {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.05rem;
+    color: var(--lol-gold-light);
+}
+
+.arena-turn-indicator {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--lol-gold);
+    padding: 0.4rem 1.1rem;
+    border: 1px solid var(--lol-gold);
+    background: rgba(200, 155, 60, 0.12);
+}
+
+.arena-board {
+    display: grid;
+    grid-template-columns: 1fr 320px 1fr;
+    gap: 1.8rem;
+    align-items: start;
+}
+
+@media (max-width: 1020px) {
+    .arena-board {
+        grid-template-columns: 1fr;
+    }
+}
+
+.arena-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+.arena-active-slot {
+    position: relative;
+    width: 280px;
+    height: 430px;
+}
+
+.fighter-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 13px;
+    overflow: hidden;
+    border: 2.5px solid var(--rarity-color, var(--lol-gold));
+    box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.8),
+        0 0 28px
+            color-mix(in srgb, var(--rarity-color, #c89b3c) 42%, transparent);
+    background: #091428;
+}
+
+.fighter-card.is-ko {
+    filter: grayscale(100%) brightness(0.45);
+}
+
+.fighter-card.is-hit {
+    animation: fighterShake 0.36s ease;
+}
+
+@keyframes fighterShake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20% {
+        transform: translateX(-10px) rotate(-1.5deg);
+    }
+    45% {
+        transform: translateX(10px) rotate(1.5deg);
+    }
+    70% {
+        transform: translateX(-6px);
+    }
+}
+
+.fighter-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.fighter-card__side {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    padding: 0.22rem 0.6rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    background: rgba(1, 10, 19, 0.88);
+    border: 1px solid var(--lol-gold);
+    color: var(--lol-gold-light);
+}
+
+.fighter-card__hud {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        transparent 42%,
+        rgba(1, 10, 19, 0.97) 100%
+    );
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 1rem;
+    gap: 0.45rem;
+}
+
+.fighter-card__name {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.35rem;
+    color: var(--lol-gold-light);
+}
+
+.fighter-hp-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--lol-gold-light);
+}
+
+.fighter-hp-track {
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.fighter-hp-fill {
+    height: 100%;
+    transition: width 0.35s ease;
+}
+
+.fighter-bottom-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.35rem;
+}
+
+.fighter-atk-pill {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--lol-gold);
+}
+
+.fighter-ult-pips {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--lol-cyan);
+}
+
+.ult-pip {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1.5px solid var(--lol-cyan);
+    background: rgba(1, 10, 19, 0.8);
+}
+
+.ult-pip.is-charged {
+    background: var(--lol-cyan);
+    box-shadow: 0 0 10px var(--lol-cyan);
+}
+
+/* Popup de dégâts flottant */
+.damage-popup {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 20;
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow:
+        0 3px 12px #000000,
+        0 0 14px rgba(239, 68, 68, 0.9);
+    pointer-events: none;
+    animation: dmgFloat 0.95s ease-out forwards;
+}
+
+.damage-popup.is-ult {
+    font-size: 2.35rem;
+    color: #f59e0b;
+}
+
+.damage-popup.is-crit {
+    color: #f87171;
+}
+
+@keyframes dmgFloat {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, 0) scale(0.7);
+    }
+    20% {
+        opacity: 1;
+        transform: translate(-50%, -18px) scale(1.12);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -72px) scale(0.95);
+    }
+}
+
+/* Banc des 3 autres champions */
+.arena-bench-label {
+    font-size: 0.78rem;
+    color: var(--lol-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.arena-bench {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.7rem;
+    width: 100%;
+    max-width: 410px;
+}
+
+.bench-card {
+    background: rgba(9, 20, 40, 0.9);
+    border: 1.5px solid var(--rarity-color, var(--lol-gold-dark));
+    border-radius: 8px;
+    padding: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    text-align: left;
+    color: var(--lol-gold-light);
+    transition:
+        transform 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.bench-card.is-clickable {
+    cursor: pointer;
+}
+
+.bench-card.is-clickable:hover {
+    transform: translateY(-4px);
+    border-color: var(--lol-cyan);
+    box-shadow: 0 0 14px rgba(10, 200, 185, 0.45);
+}
+
+.bench-card.is-ko {
+    opacity: 0.42;
+    filter: grayscale(100%);
+}
+
+.bench-card img {
+    width: 100%;
+    height: 82px;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 5px;
+}
+
+.bench-card__info strong {
+    display: block;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bench-card__info small {
+    display: block;
+    font-size: 0.66rem;
+    color: var(--lol-text-muted);
+    margin: 0.15rem 0 0.25rem;
+}
+
+.bench-hp-track {
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.bench-hp-fill {
+    height: 100%;
+    background: #10b981;
+}
+
+/* Colonne centrale */
+.arena-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.15rem;
+}
+
+.arena-vs {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--lol-gold);
+    text-shadow: 0 0 18px rgba(200, 155, 60, 0.5);
+}
+
+.arena-controls {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.arena-action-btn {
+    width: 100%;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.85rem 1.2rem;
+    font-size: 0.92rem;
+}
+
+.arena-action-btn small {
+    font-family: "Inter", sans-serif;
+    font-size: 0.72rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    opacity: 0.85;
+}
+
+.arena-action-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.arena-action-btn--ult {
+    background: linear-gradient(
+        180deg,
+        rgba(120, 53, 15, 0.85) 0%,
+        rgba(28, 12, 4, 0.95) 100%
+    );
+    border: 2px solid var(--lol-gold-dark);
+    color: var(--lol-gold-light);
+}
+
+.arena-action-btn--ult.is-ready {
+    border-color: #f59e0b;
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.65);
+    animation: ultGlow 1.5s infinite alternate;
+}
+
+@keyframes ultGlow {
+    from {
+        box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+    }
+    to {
+        box-shadow: 0 0 28px rgba(245, 158, 11, 0.85);
+    }
+}
+
+.arena-log-box {
+    width: 100%;
+    background: rgba(1, 10, 19, 0.88);
+    border: 1px solid var(--lol-gold-border);
+    padding: 0.85rem;
+}
+
+.arena-log-title {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 0.76rem;
+    color: var(--lol-gold);
+    margin-bottom: 0.55rem;
+    text-transform: uppercase;
+}
+
+.arena-log-list {
+    list-style: none;
+    max-height: 210px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    font-size: 0.78rem;
+    color: var(--lol-text-muted);
+}
+
+.arena-log-list li:first-child {
+    color: var(--lol-gold-light);
+    font-weight: 600;
+}
+
+/* Overlay Victoire / Défaite */
+.arena-end-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 600;
+    background: rgba(1, 10, 19, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.arena-end-overlay[hidden] {
+    display: none;
+}
+
+.arena-end-card {
+    max-width: 520px;
+    width: 100%;
+    background: linear-gradient(180deg, #091428 0%, #010a13 100%);
+    border: 2px solid var(--lol-gold);
+    padding: 2.4rem 2rem;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+}
+
+.arena-end-card h2 {
+    font-size: 2rem;
+    margin-bottom: 0.7rem;
+}
+
+.arena-end-card p {
+    color: var(--lol-text-muted);
+    margin-bottom: 1.8rem;
+}
+
+.arena-end-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8rem;
+}

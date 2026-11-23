@@ -1,0 +1,89 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mes Decks — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main class="collection-page">
+        <header class="collection-header">
+            <div>
+                <h1>Mes Decks de Combat</h1>
+                <p class="collection-subtitle">
+                    Compose des équipes de 4 champions issus de ta collection (2 champions de la même région = +10% ATK)
+                </p>
+            </div>
+
+            {% if ownedCount >= 4 %}
+                <a href="{{ path('app_deck_new') }}" class="lol-btn lol-btn--open">
+                    + Créer un deck
+                </a>
+            {% endif %}
+        </header>
+
+        {% if ownedCount < 4 %}
+            <div class="collection-empty">
+                <p>Il te faut au moins <strong>4 champions différents</strong> dans ta collection pour créer un deck (tu en as {{ ownedCount }}).</p>
+                <a href="{{ path('app_home') }}" class="lol-btn lol-btn--open">Ouvrir des boosters</a>
+            </div>
+        {% elseif decks is empty %}
+            <div class="collection-empty">
+                <p>Tu n'as encore aucun deck. Crée ta première équipe de 4 champions pour entrer dans l'arène !</p>
+                <a href="{{ path('app_deck_new') }}" class="lol-btn lol-btn--open">Créer mon premier deck</a>
+            </div>
+        {% else %}
+            <div class="decks-grid">
+                {% for deck in decks %}
+                    {# Calcul rapide de la synergie régionale #}
+                    {% set regionCounts = {} %}
+                    {% set synergyRegion = null %}
+                    {% for card in deck.cards %}
+                        {% set rName = card.region.nom %}
+                        {% set nextCount = (regionCounts[rName] ?? 0) + 1 %}
+                        {% set regionCounts = regionCounts|merge({(rName): nextCount}) %}
+                        {% if nextCount >= 2 %}
+                            {% set synergyRegion = rName %}
+                        {% endif %}
+                    {% endfor %}
+
+                    <article class="deck-card">
+                        <div class="deck-card__head">
+                            <div>
+                                <h2 class="deck-card__title">{{ deck.nom }}</h2>
+                                {% if synergyRegion %}
+                                    <span class="deck-synergy-badge">⚡ Synergie {{ synergyRegion }} (+10% ATK)</span>
+                                {% else %}
+                                    <span class="deck-synergy-badge deck-synergy-badge--none">Aucune synergie régionale</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="deck-card__slots">
+                            {% for card in deck.cards %}
+                                <div class="deck-mini-card" style="--rarity-color: {{ card.rarity.couleurHex }};">
+                                    <img src="{{ card.image }}" alt="{{ card.nom }}">
+                                    <div class="deck-mini-card__overlay">
+                                        <strong>{{ card.nom }}</strong>
+                                        <span>{{ card.attaque }} ATK · {{ card.pv }} PV</span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="deck-card__actions">
+                            {# Ce bouton sera relié à l'arène à l'étape 6B #}
+                            <a href="{{ path('app_battle_prepare', {id: deck.id}) }}" class="lol-btn lol-btn--open deck-btn-fight">
+                                ⚔️ Combattre
+                            </a>
+                            <a href="{{ path('app_deck_edit', {id: deck.id}) }}" class="lol-btn lol-btn--subtle">
+                                Modifier
+                            </a>
+                            <form method="post" action="{{ path('app_deck_delete', {id: deck.id}) }}" onsubmit="return confirm('Supprimer ce deck ?');">
+                                <input type="hidden" name="_token" value="{{ csrf_token('delete_deck_' ~ deck.id) }}">
+                                <button type="submit" class="lol-btn lol-btn--danger">Supprimer</button>
+                            </form>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </main>
+{% endblock %}

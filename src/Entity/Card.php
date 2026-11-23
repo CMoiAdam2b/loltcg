@@ -140,4 +140,9 @@ class Card
 
         return $this;
     }
+
+    public function __toString(): string
+{
+    return sprintf('%s (%s — %s)', $this->nom, $this->rarity?->getNom() ?? '', $this->region?->getNom() ?? '');
+}
 }

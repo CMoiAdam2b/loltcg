@@ -1,0 +1,82 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Choisir un adversaire — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main class="collection-page">
+        <header class="collection-header">
+            <div>
+                <h1>Préparation au Combat</h1>
+                <p class="collection-subtitle">Deck sélectionné : <strong>{{ deck.nom }}</strong> — Choisis l'équipe adverse à affronter</p>
+            </div>
+            <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle">← Changer de deck</a>
+        </header>
+
+        {# Rappel des 4 champions de ton deck #}
+        <div class="prepare-deck-preview">
+            {% for card in deck.cards %}
+                <div class="deck-mini-card" style="--rarity-color: {{ card.rarity.couleurHex }}; height: 170px;">
+                    <img src="{{ card.image }}" alt="{{ card.nom }}">
+                    <div class="deck-mini-card__overlay">
+                        <strong>{{ card.nom }}</strong>
+                        <span>{{ card.attaque }} ATK · {{ card.pv * 3 }} PV</span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if botDecks is not empty %}
+            <h2 style="color: var(--lol-cyan); font-size: 1.2rem; margin: 2rem 0 1rem;">Decks Spéciaux & Boss</h2>
+            <div class="opponent-grid">
+                {% for botDeck in botDecks %}
+                    <form method="post" action="{{ path('app_battle_start', {id: deck.id}) }}" class="opponent-card" style="--opp-color: var(--lol-gold);">
+                        <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ deck.id) }}">
+                        <input type="hidden" name="bot_deck" value="{{ botDeck.id }}">
+                        <div>
+                            <span class="opponent-card__tag">{{ botDeck.difficulte }}</span>
+                            <h3>{{ botDeck.nom }}</h3>
+                            <p>{{ botDeck.description ?: botDeck.cards|map(c => c.nom)|join(', ') }}</p>
+                        </div>
+                        <button type="submit" class="lol-btn lol-btn--open" style="width: 100%; padding: 0.7rem;">
+                            Défier ce deck
+                        </button>
+                    </form>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <h2 style="color: var(--lol-gold); font-size: 1.2rem; margin: 2rem 0 1rem;">Choisis ton adversaire IA</h2>
+
+        <div class="opponent-grid">
+            {# Bot Aléatoire #}
+            <form method="post" action="{{ path('app_battle_start', {id: deck.id}) }}" class="opponent-card opponent-card--random">
+                <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ deck.id) }}">
+                <input type="hidden" name="bot_region" value="">
+                <div>
+                    <span class="opponent-card__tag">Runeterra</span>
+                    <h3>Équipe Aléatoire</h3>
+                    <p>4 champions tirés au hasard parmi les 173 du jeu.</p>
+                </div>
+                <button type="submit" class="lol-btn lol-btn--open" style="width: 100%; padding: 0.7rem;">
+                    Lancer le combat
+                </button>
+            </form>
+
+            {# Bots thématiques par région #}
+            {% for region in regions %}
+                <form method="post" action="{{ path('app_battle_start', {id: deck.id}) }}" class="opponent-card" style="--opp-color: {{ region.couleurHex }};">
+                    <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ deck.id) }}">
+                    <input type="hidden" name="bot_region" value="{{ region.id }}">
+                    <div>
+                        <span class="opponent-card__tag">Escouade Régionale</span>
+                        <h3>{{ region.nom }}</h3>
+                        <p>{{ region.description }}</p>
+                    </div>
+                    <button type="submit" class="lol-btn lol-btn--subtle" style="width: 100%;">
+                        Affronter {{ region.nom }}
+                    </button>
+                </form>
+            {% endfor %}
+        </div>
+    </main>
+{% endblock %}

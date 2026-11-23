@@ -1,0 +1,312 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Arène de Combat — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main
+        class="arena-page"
+        id="battle-arena"
+        data-action-url="{{ path('app_battle_action') }}"
+        data-csrf="{{ csrf_token('battle_action') }}"
+    >
+
+        {# Barre d'infos supérieure #}
+        <header class="arena-topbar">
+            <div class="arena-team-badge">
+                <strong id="player-deck-name"></strong>
+                <span id="player-synergy-tag" class="deck-synergy-badge" hidden></span>
+            </div>
+
+            <div class="arena-turn-indicator">
+                TOUR <span id="arena-turn">1</span>
+            </div>
+
+            <div class="arena-team-badge arena-team-badge--right">
+                <strong id="bot-team-name"></strong>
+                <span id="bot-synergy-tag" class="deck-synergy-badge" hidden></span>
+            </div>
+        </header>
+
+        {# Terrain principal : Gauche = Toi | Centre = VS + Journal | Droite = Bot #}
+        <section class="arena-board">
+            {# CÔTÉ JOUEUR #}
+            <div class="arena-side">
+                <div class="arena-active-slot" id="player-active-slot"></div>
+                <div class="arena-bench-label">Ton banc (clique sur un allié pour le faire entrer)</div>
+                <div class="arena-bench" id="player-bench"></div>
+            </div>
+
+            {# CENTRE : ACTIONS + JOURNAL #}
+            <div class="arena-center">
+                <div class="arena-vs">VS</div>
+
+                <div class="arena-controls" id="arena-controls">
+                    <button type="button" id="btn-attack" class="lol-btn lol-btn--open arena-action-btn">
+                        ⚔️ Attaque basique
+                        <small>+1 charge d'Ultime</small>
+                    </button>
+
+                    <button type="button" id="btn-ultimate" class="lol-btn arena-action-btn arena-action-btn--ult" disabled>
+                        🔥 Ultime (R)
+                        <small>Dégâts x1.6 (2 charges)</small>
+                    </button>
+                </div>
+
+                <div class="arena-log-box">
+                    <div class="arena-log-title">Journal de combat</div>
+                    <ul class="arena-log-list" id="arena-log-list"></ul>
+                </div>
+
+                <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle" style="width: 100%;">
+                    Quitter l'arène
+                </a>
+            </div>
+
+            {# CÔTÉ BOT #}
+            <div class="arena-side">
+                <div class="arena-active-slot" id="bot-active-slot"></div>
+                <div class="arena-bench-label">Banc adverse</div>
+                <div class="arena-bench" id="bot-bench"></div>
+            </div>
+        </section>
+
+        {# Overlay de fin de partie (Victoire / Défaite) #}
+        <div id="arena-end-overlay" class="arena-end-overlay" hidden>
+            <div class="arena-end-card">
+                <h2 id="arena-end-title">VICTOIRE</h2>
+                <p id="arena-end-subtitle"></p>
+
+                <div class="arena-end-actions">
+                    <form method="post" action="{{ path('app_battle_start', {id: initialState.player.deckId}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ initialState.player.deckId) }}">
+                        <input type="hidden" name="bot_region" value="{{ initialState.botRegionId ?? '' }}">
+                        <input type="hidden" name="bot_deck" value="{{ initialState.botDeckId ?? '' }}">
+                        <button type="submit" class="lol-btn lol-btn--open">Revanche</button>
+                    </form>
+
+                    <a href="{{ path('app_battle_prepare', {id: initialState.player.deckId}) }}" class="lol-btn lol-btn--subtle">
+                        Changer d'adversaire
+                    </a>
+                    <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--locked">
+                        Mes Decks
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+(() => {
+    const initArena = () => {
+        const root = document.getElementById('battle-arena');
+        if (!root || root.dataset.initialized === 'true') return;
+        root.dataset.initialized = 'true';
+
+        let state = {{ initialState|json_encode|raw }};
+        let isBusy = false;
+
+        const actionUrl = root.dataset.actionUrl;
+        const csrfToken = root.dataset.csrf;
+
+        const turnEl = document.getElementById('arena-turn');
+        const playerDeckNameEl = document.getElementById('player-deck-name');
+        const botTeamNameEl = document.getElementById('bot-team-name');
+        const playerSynergyEl = document.getElementById('player-synergy-tag');
+        const botSynergyEl = document.getElementById('bot-synergy-tag');
+
+        const playerActiveSlot = document.getElementById('player-active-slot');
+        const botActiveSlot = document.getElementById('bot-active-slot');
+        const playerBenchEl = document.getElementById('player-bench');
+        const botBenchEl = document.getElementById('bot-bench');
+        const logListEl = document.getElementById('arena-log-list');
+
+        const btnAttack = document.getElementById('btn-attack');
+        const btnUlt = document.getElementById('btn-ultimate');
+
+        const endOverlay = document.getElementById('arena-end-overlay');
+        const endTitle = document.getElementById('arena-end-title');
+        const endSubtitle = document.getElementById('arena-end-subtitle');
+
+        const renderActiveCard = (fighter, sideLabel) => {
+            const hpPct = Math.max(0, Math.round((fighter.hp / fighter.maxHp) * 100));
+            const hpColor = hpPct > 50 ? '#10B981' : (hpPct > 25 ? '#F59E0B' : '#EF4444');
+            const pip1 = fighter.ultCharge >= 1 ? 'is-charged' : '';
+            const pip2 = fighter.ultCharge >= 2 ? 'is-charged' : '';
+
+            return `
+                <div class="fighter-card ${!fighter.alive ? 'is-ko' : ''}" style="--rarity-color: ${fighter.rarityColor};">
+                    <span class="fighter-card__side">${sideLabel}</span>
+                    <span class="tcg-grid-card__region" style="--region-color: ${fighter.regionColor};">${fighter.region}</span>
+                    <img src="${fighter.image}" alt="${fighter.nom}">
+                    <div class="fighter-card__hud">
+                        <span class="tcg-card__rarity">${fighter.rarity}</span>
+                        <div class="fighter-card__name">${fighter.nom}</div>
+
+                        <div class="fighter-hp-row">
+                            <span>PV</span>
+                            <strong>${fighter.hp} / ${fighter.maxHp}</strong>
+                        </div>
+                        <div class="fighter-hp-track">
+                            <div class="fighter-hp-fill" style="width: ${hpPct}%; background: ${hpColor};"></div>
+                        </div>
+
+                        <div class="fighter-bottom-row">
+                            <span class="fighter-atk-pill">⚔️ ${fighter.atk} ATK</span>
+                            <div class="fighter-ult-pips" title="Charges d'Ultime">
+                                <span>R</span>
+                                <i class="ult-pip ${pip1}"></i>
+                                <i class="ult-pip ${pip2}"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderBench = (container, team, activeIndex, clickable) => {
+            container.innerHTML = '';
+
+            team.forEach((fighter, idx) => {
+                if (idx === activeIndex) return;
+
+                const hpPct = Math.max(0, Math.round((fighter.hp / fighter.maxHp) * 100));
+                const el = document.createElement(clickable && fighter.alive ? 'button' : 'div');
+                if (el.tagName === 'BUTTON') el.type = 'button';
+
+                el.className = `bench-card ${!fighter.alive ? 'is-ko' : ''} ${clickable && fighter.alive ? 'is-clickable' : ''}`;
+                el.style.setProperty('--rarity-color', fighter.rarityColor);
+                el.innerHTML = `
+                    <img src="${fighter.image}" alt="${fighter.nom}">
+                    <div class="bench-card__info">
+                        <strong>${fighter.nom}</strong>
+                        <small>${fighter.alive ? `${fighter.hp}/${fighter.maxHp} PV · ${fighter.atk} ATK` : 'K.O.'}</small>
+                        <div class="bench-hp-track">
+                            <div class="bench-hp-fill" style="width: ${hpPct}%;"></div>
+                        </div>
+                    </div>
+                `;
+
+                if (clickable && fighter.alive) {
+                    el.addEventListener('click', () => sendAction('switch', idx));
+                }
+
+                container.appendChild(el);
+            });
+        };
+
+        const showDamagePopup = (slotEl, damage, isUlt, isCrit) => {
+            const card = slotEl.querySelector('.fighter-card');
+            if (card) {
+                card.classList.remove('is-hit');
+                void card.offsetWidth;
+                card.classList.add('is-hit');
+            }
+
+            const pop = document.createElement('div');
+            pop.className = `damage-popup ${isUlt ? 'is-ult' : ''} ${isCrit ? 'is-crit' : ''}`;
+            pop.textContent = `-${damage}${isCrit ? ' CRIT!' : ''}`;
+            slotEl.appendChild(pop);
+            setTimeout(() => pop.remove(), 950);
+        };
+
+        const render = () => {
+            turnEl.textContent = state.turn;
+            playerDeckNameEl.textContent = state.player.name;
+            botTeamNameEl.textContent = state.bot.name;
+
+            if (state.player.synergy) {
+                playerSynergyEl.textContent = `⚡ ${state.player.synergy} (+10% ATK)`;
+                playerSynergyEl.hidden = false;
+            }
+            if (state.bot.synergy) {
+                botSynergyEl.textContent = `⚡ ${state.bot.synergy} (+10% ATK)`;
+                botSynergyEl.hidden = false;
+            }
+
+            const activePlayer = state.player.team[state.player.activeIndex];
+            const activeBot = state.bot.team[state.bot.activeIndex];
+
+            playerActiveSlot.innerHTML = renderActiveCard(activePlayer, 'TON CHAMPION');
+            botActiveSlot.innerHTML = renderActiveCard(activeBot, 'ADVERSAIRE');
+
+            renderBench(playerBenchEl, state.player.team, state.player.activeIndex, state.status === 'ongoing');
+            renderBench(botBenchEl, state.bot.team, state.bot.activeIndex, false);
+
+            // Boutons d'action
+            const canPlay = state.status === 'ongoing' && !isBusy;
+            btnAttack.disabled = !canPlay;
+            btnUlt.disabled = !canPlay || activePlayer.ultCharge < 2;
+            btnUlt.classList.toggle('is-ready', activePlayer.ultCharge >= 2 && canPlay);
+
+            // Journal de combat
+            logListEl.innerHTML = state.log.map((line) => `<li>${line}</li>`).join('');
+
+            // Fin de combat
+            if (state.status !== 'ongoing') {
+                endOverlay.hidden = false;
+                const isWin = state.status === 'victory';
+                endTitle.textContent = isWin ? '🏆 VICTOIRE !' : '☠️ DÉFAITE';
+                endTitle.style.color = isWin ? 'var(--lol-cyan)' : 'var(--lol-danger)';
+                endSubtitle.textContent = isWin
+                    ? `Tu as vaincu ${state.bot.name} en ${state.turn} tours !`
+                    : `${state.bot.name} l'a emporté au tour ${state.turn}. Ajuste ton deck et prends ta revanche !`;
+            } else {
+                endOverlay.hidden = true;
+            }
+        };
+
+        const sendAction = async (action, targetIndex = null) => {
+            if (isBusy || state.status !== 'ongoing') return;
+            isBusy = true;
+            btnAttack.disabled = true;
+            btnUlt.disabled = true;
+
+            try {
+                const res = await fetch(actionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ action, targetIndex }),
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || 'Action impossible.');
+                    isBusy = false;
+                    render();
+                    return;
+                }
+
+                state = data;
+                isBusy = false;
+                render();
+
+                // Lance les animations de dégâts renvoyées par le serveur
+                (state.lastEvents || []).forEach((ev, idx) => {
+                    if (ev.type === 'bot_hit') {
+                        showDamagePopup(botActiveSlot, ev.damage, ev.isUlt, ev.isCrit);
+                    } else if (ev.type === 'player_hit') {
+                        setTimeout(() => showDamagePopup(playerActiveSlot, ev.damage, ev.isUlt, ev.isCrit), idx * 240);
+                    }
+                });
+            } catch (err) {
+                alert('Erreur de communication avec le serveur.');
+                isBusy = false;
+                render();
+            }
+        };
+
+        btnAttack.addEventListener('click', () => sendAction('attack'));
+        btnUlt.addEventListener('click', () => sendAction('ultimate'));
+
+        render();
+    };
+
+    document.addEventListener('DOMContentLoaded', initArena);
+    document.addEventListener('turbo:load', initArena);
+})();
+</script>
+{% endblock %}

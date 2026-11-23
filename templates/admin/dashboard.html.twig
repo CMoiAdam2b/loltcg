@@ -1,0 +1,64 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content_title %}Tableau de bord Runeterra TCG{% endblock %}
+
+{% block main %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card p-3 border-success">
+                <div class="text-muted small">Joueurs en ligne (5 min)</div>
+                <div class="fs-2 fw-bold text-success">{{ onlineUsers|length }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3">
+                <div class="text-muted small">Comptes inscrits</div>
+                <div class="fs-2 fw-bold">{{ totalUsers }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3">
+                <div class="text-muted small">Boosters disponibles</div>
+                <div class="fs-2 fw-bold">{{ totalBoosters }}</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card p-3">
+                <div class="text-muted small">Decks IA à combattre</div>
+                <div class="fs-2 fw-bold">{{ totalBotDecks }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header fw-bold">
+            🟢 Joueurs actuellement connectés ({{ onlineUsers|length }})
+        </div>
+        <div class="card-body p-0">
+            {% if onlineUsers is empty %}
+                <p class="p-3 mb-0 text-muted">Aucun joueur actif au cours des 5 dernières minutes.</p>
+            {% else %}
+                <table class="table table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th>Pseudo</th>
+                            <th>Email</th>
+                            <th>Rôles</th>
+                            <th>Dernière activité</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in onlineUsers %}
+                            <tr>
+                                <td><strong>{{ user.username }}</strong></td>
+                                <td>{{ user.email }}</td>
+                                <td>{{ user.roles|join(', ') }}</td>
+                                <td>{{ user.lastActivityAt|date('d/m/Y H:i:s') }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

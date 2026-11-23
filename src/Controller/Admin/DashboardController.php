@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Controller\Admin;
+
+
+use App\Repository\BoosterRepository;
+use App\Repository\BotDeckRepository;
+use App\Repository\CardRepository;
+use App\Repository\UserRepository;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Dashboard;
+use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
+use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
+use Symfony\Component\HttpFoundation\Response;
+
+#[AdminDashboard(routePath: '/admin', routeName: 'admin')]
+class DashboardController extends AbstractDashboardController
+{
+    public function __construct(
+        private UserRepository $userRepository,
+        private BoosterRepository $boosterRepository,
+        private BotDeckRepository $botDeckRepository,
+        private CardRepository $cardRepository,
+    ) {}
+
+    public function index(): Response
+    {
+        return $this->render('admin/dashboard.html.twig', [
+            'onlineUsers' => $this->userRepository->findOnlineUsers(),
+            'totalUsers' => $this->userRepository->count([]),
+            'totalBoosters' => $this->boosterRepository->count([]),
+            'totalBotDecks' => $this->botDeckRepository->count([]),
+            'totalCards' => $this->cardRepository->count([]),
+        ]);
+    }
+
+    public function configureDashboard(): Dashboard
+    {
+        return Dashboard::new()
+            ->setTitle('Runeterra TCG — Admin');
+    }
+
+    public function configureMenuItems(): iterable
+{
+    yield MenuItem::linkToDashboard('Tableau de bord', 'fa fa-home');
+
+    yield MenuItem::section('Joueurs');
+    yield MenuItem::linkTo(UserCrudController::class, 'Utilisateurs', 'fa fa-users');
+
+    yield MenuItem::section('Contenu du jeu');
+    yield MenuItem::linkTo(BoosterCrudController::class, 'Boosters à ouvrir', 'fa fa-box-open');
+    yield MenuItem::linkTo(BotDeckCrudController::class, 'Decks à combattre (IA)', 'fa fa-khanda');
+    yield MenuItem::linkTo(CardCrudController::class, 'Cartes (Champions)', 'fa fa-id-card');
+    yield MenuItem::linkTo(RegionCrudController::class, 'Régions', 'fa fa-map');
+    yield MenuItem::linkTo(RarityCrudController::class, 'Raretés', 'fa fa-gem');
+
+    yield MenuItem::section('Navigation');
+    yield MenuItem::linkToRoute('Retour au site', 'fa fa-arrow-left', 'app_home');
+}
+}
