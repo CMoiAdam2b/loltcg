@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inscription — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main class="lol-auth-wrapper">
+        <div class="lol-auth-card">
+            <h1 class="lol-auth-title">Inscription</h1>
+            <p class="lol-auth-subtitle">Rejoins Runeterra et commence ta collection</p>
+
+            {% if form_errors(registrationForm) %}
+                <div class="lol-alert-error">
+                    {{ form_errors(registrationForm) }}
+                </div>
+            {% endif %}
+
+            {{ form_start(registrationForm) }}
+                <div class="lol-form-group">
+                    {{ form_label(registrationForm.username, 'Pseudo') }}
+                    {{ form_widget(registrationForm.username, {'attr': {'class': 'lol-input', 'placeholder': 'Ex : Faker'}}) }}
+                    <div class="lol-form-errors">{{ form_errors(registrationForm.username) }}</div>
+                </div>
+
+                <div class="lol-form-group">
+                    {{ form_label(registrationForm.email, 'Adresse email') }}
+                    {{ form_widget(registrationForm.email, {'attr': {'class': 'lol-input', 'placeholder': 'invocateur@runeterra.gg'}}) }}
+                    <div class="lol-form-errors">{{ form_errors(registrationForm.email) }}</div>
+                </div>
+
+                <div class="lol-form-group">
+                    {{ form_label(registrationForm.plainPassword, 'Mot de passe') }}
+                    {{ form_widget(registrationForm.plainPassword, {'attr': {'class': 'lol-input', 'placeholder': '••••••••'}}) }}
+                    <div class="lol-form-errors">{{ form_errors(registrationForm.plainPassword) }}</div>
+                </div>
+                
+                <button type="submit" class="lol-btn lol-btn--open lol-auth-submit">
+                    Créer mon compte
+                </button>
+            {{ form_end(registrationForm) }}
+
+            <div class="lol-auth-footer">
+                Déjà inscrit ? <a href="{{ path('app_login') }}">Se connecter</a>
+            </div>
+        </div>
+    </main>
+{% endblock %}

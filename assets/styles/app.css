@@ -1,3 +1,382 @@
+:root {
+    --lol-bg-dark: #010a13;
+    --lol-bg-panel: #091428;
+    --lol-bg-btn: #1e2328;
+    --lol-gold-light: #f0e6d2;
+    --lol-gold: #c89b3c;
+    --lol-gold-dark: #785a28;
+    --lol-gold-border: #463714;
+    --lol-cyan: #0ac8b9;
+    --lol-cyan-dark: #0397ab;
+    --lol-text-muted: #a09b8c;
+    --lol-danger: #c84b3c;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
 body {
-    background-color: skyblue;
+    background: radial-gradient(
+        circle at top,
+        #0a1b2e 0%,
+        var(--lol-bg-dark) 70%
+    );
+    color: var(--lol-gold-light);
+    font-family: "Inter", system-ui, sans-serif;
+    min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+.lol-font {
+    font-family: "Cinzel", Georgia, serif;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* ===== NAVBAR HEX-TECH ===== */
+.lol-navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.85rem 2.5rem;
+    background: linear-gradient(
+        180deg,
+        rgba(9, 20, 40, 0.96) 0%,
+        rgba(1, 10, 19, 0.96) 100%
+    );
+    border-bottom: 2px solid var(--lol-gold-dark);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.lol-brand {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--lol-gold);
+    text-decoration: none;
+    letter-spacing: 0.12em;
+    text-shadow: 0 0 12px rgba(200, 155, 60, 0.35);
+}
+
+/* Profil / Avatar façon client LoL */
+.lol-profile-link {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    text-decoration: none;
+    color: var(--lol-gold-light);
+    transition: transform 0.2s ease;
+}
+
+.lol-profile-link:hover .lol-avatar-frame {
+    border-color: var(--lol-cyan);
+    box-shadow: 0 0 14px rgba(10, 200, 185, 0.55);
+}
+
+.lol-avatar-frame {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--lol-gold);
+    box-shadow:
+        0 0 0 2px var(--lol-bg-dark),
+        0 0 10px rgba(200, 155, 60, 0.4);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1e282d, #091428);
+    transition: all 0.25s ease;
+}
+
+.lol-avatar-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.lol-avatar-initial {
+    font-family: "Cinzel", Georgia, serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--lol-gold);
+}
+
+.lol-profile-info {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.lol-username {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--lol-gold-light);
+}
+
+.lol-collection-sub {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--lol-cyan);
+}
+
+/* Liens de droite */
+.lol-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+}
+
+.lol-nav-link {
+    color: var(--lol-text-muted);
+    text-decoration: none;
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 0.88rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition:
+        color 0.2s ease,
+        text-shadow 0.2s ease;
+}
+
+.lol-nav-link:hover {
+    color: var(--lol-gold-light);
+    text-shadow: 0 0 10px rgba(240, 230, 210, 0.4);
+}
+
+.lol-nav-link--logout:hover {
+    color: var(--lol-danger);
+    text-shadow: 0 0 10px rgba(200, 75, 60, 0.4);
+}
+
+.lol-nav-cta {
+    padding: 0.45rem 1.1rem;
+    border: 1.5px solid var(--lol-gold);
+    background: linear-gradient(
+        180deg,
+        rgba(200, 155, 60, 0.2) 0%,
+        rgba(120, 90, 40, 0.25) 100%
+    );
+    color: var(--lol-gold-light);
+    text-decoration: none;
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s ease;
+}
+
+.lol-nav-cta:hover {
+    background: linear-gradient(
+        180deg,
+        var(--lol-gold) 0%,
+        var(--lol-gold-dark) 100%
+    );
+    color: var(--lol-bg-dark);
+    box-shadow: 0 0 14px rgba(200, 155, 60, 0.45);
+}
+
+/* ===== BOUTON CONDITIONNEL OUVERTURE BOOSTER ===== */
+.lol-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4rem 1.5rem;
+    gap: 2rem;
+}
+
+.lol-hero h1 {
+    font-size: 2.2rem;
+    color: var(--lol-gold-light);
+    text-shadow: 0 2px 18px rgba(200, 155, 60, 0.35);
+}
+
+.lol-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 1rem 2.6rem;
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+/* Connecté : bouton actif Hextech Cyan / Or */
+.lol-btn--open {
+    background: linear-gradient(180deg, #1e282d 0%, #091428 100%);
+    color: var(--lol-gold-light);
+    border: 2px solid var(--lol-cyan);
+    box-shadow:
+        0 0 18px rgba(10, 200, 185, 0.28),
+        inset 0 0 12px rgba(10, 200, 185, 0.15);
+}
+
+.lol-btn--open:hover {
+    background: linear-gradient(180deg, #0e3b43 0%, #091428 100%);
+    color: #ffffff;
+    border-color: #6af2e6;
+    box-shadow:
+        0 0 28px rgba(10, 200, 185, 0.6),
+        inset 0 0 16px rgba(10, 200, 185, 0.3);
+    transform: translateY(-2px);
+}
+
+/* Invité : bouton verrouillé qui renvoie vers la connexion */
+.lol-btn--locked {
+    background: rgba(30, 35, 40, 0.75);
+    color: var(--lol-text-muted);
+    border: 2px solid var(--lol-gold-border);
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
+}
+
+.lol-btn--locked:hover {
+    border-color: var(--lol-gold);
+    color: var(--lol-gold-light);
+    box-shadow: 0 0 16px rgba(200, 155, 60, 0.3);
+}
+
+.lol-auth-wrapper {
+    min-height: calc(100vh - 80px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 1.25rem;
+}
+
+.lol-auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(
+        180deg,
+        rgba(9, 20, 40, 0.95) 0%,
+        rgba(1, 10, 19, 0.98) 100%
+    );
+    border: 1.5px solid var(--lol-gold-dark);
+    box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.75),
+        inset 0 0 24px rgba(200, 155, 60, 0.06);
+    padding: 2.4rem 2.2rem;
+}
+
+.lol-auth-title {
+    text-align: center;
+    font-size: 1.6rem;
+    color: var(--lol-gold);
+    margin-bottom: 0.4rem;
+}
+
+.lol-auth-subtitle {
+    text-align: center;
+    color: var(--lol-text-muted);
+    font-size: 0.9rem;
+    margin-bottom: 1.8rem;
+}
+
+.lol-form-group {
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.lol-form-group label {
+    font-family: "Cinzel", Georgia, serif;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--lol-gold-light);
+}
+
+.lol-input {
+    width: 100%;
+    padding: 0.75rem 0.95rem;
+    background: rgba(1, 10, 19, 0.85);
+    border: 1px solid var(--lol-gold-border);
+    color: var(--lol-gold-light);
+    font-size: 0.95rem;
+    outline: none;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.lol-input:focus {
+    border-color: var(--lol-cyan);
+    box-shadow: 0 0 10px rgba(10, 200, 185, 0.28);
+}
+
+.lol-checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 1.25rem 0 1.6rem;
+    font-size: 0.88rem;
+    color: var(--lol-text-muted);
+}
+
+.lol-checkbox-group input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--lol-gold);
+    cursor: pointer;
+}
+
+.lol-auth-submit {
+    width: 100%;
+    margin-top: 0.5rem;
+}
+
+.lol-alert-error {
+    background: rgba(200, 75, 60, 0.14);
+    border: 1px solid var(--lol-danger);
+    color: #fca5a5;
+    padding: 0.8rem 1rem;
+    font-size: 0.88rem;
+    margin-bottom: 1.4rem;
+}
+
+.lol-form-errors ul {
+    list-style: none;
+    color: #fca5a5;
+    font-size: 0.82rem;
+    margin-top: 0.25rem;
+}
+
+.lol-auth-footer {
+    margin-top: 1.6rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--lol-gold-border);
+    text-align: center;
+    font-size: 0.88rem;
+    color: var(--lol-text-muted);
+}
+
+.lol-auth-footer a {
+    color: var(--lol-cyan);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.lol-auth-footer a:hover {
+    text-decoration: underline;
 }

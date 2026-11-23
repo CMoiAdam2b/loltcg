@@ -13,12 +13,47 @@
 
         {% set frankenphp_hot_reload = app.request.server.get('FRANKENPHP_HOT_RELOAD') %}
         {% if frankenphp_hot_reload %}
-        <meta name="frankenphp-hot-reload:url" content="{{ frankenphp_hot_reload }}">
-        <script src="https://cdn.jsdelivr.net/npm/idiomorph"></script>
-        <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
+            <meta name="frankenphp-hot-reload:url" content="{{ frankenphp_hot_reload }}">
+            <script src="https://cdn.jsdelivr.net/npm/idiomorph"></script>
+            <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
         {% endif %}
     </head>
     <body>
+        <nav class="lol-navbar">
+            {# Gauche : Avatar cliquable vers la collection (connecté) ou Titre (invité) #}
+            <div>
+                {% if app.user %}
+                    <a href="#" class="lol-profile-link" title="Voir ma collection">
+                        <div class="lol-avatar-frame">
+                            {% if app.user.avatar %}
+                                <img src="{{ app.user.avatar }}" alt="Avatar de {{ app.user.username }}">
+                            {% else %}
+                                <span class="lol-avatar-initial">{{ app.user.username|first|upper }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="lol-profile-info">
+                            <span class="lol-username">{{ app.user.username }}</span>
+                            <span class="lol-collection-sub">Ma collection</span>
+                        </div>
+                    </a>
+                {% else %}
+                    <a href="{{ path('app_home') }}" class="lol-brand">Runeterra TCG</a>
+                {% endif %}
+            </div>
+
+            {# Droite : Navigation principale et authentification #}
+            <div class="lol-nav-links">
+                <a href="{{ path('app_home') }}" class="lol-nav-link">Boosters</a>
+                <a href="#" class="lol-nav-link">Toutes les cartes</a>
+
+                {% if app.user %}
+                    <a href="{{ path('app_logout') }}" class="lol-nav-link lol-nav-link--logout">Déconnexion</a>
+                {% else %}
+                    <a href="{{ path('app_login') }}" class="lol-nav-link">Connexion</a>
+                    <a href="{{ path('app_register') }}" class="lol-nav-cta">Inscription</a>
+                {% endif %}
+            </div>
+        </nav>
         {% block body %}{% endblock %}
     </body>
 </html>

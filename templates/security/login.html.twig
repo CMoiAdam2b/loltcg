@@ -1,0 +1,40 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main class="lol-auth-wrapper">
+        <div class="lol-auth-card">
+            <h1 class="lol-auth-title">Connexion</h1>
+            <p class="lol-auth-subtitle">Accède à tes boosters et à ta collection</p>
+
+            {% if error %}
+                <div class="lol-alert-error">
+                    {{ error.messageKey|trans(error.messageData, 'security') }}
+                </div>
+            {% endif %}
+
+            <form method="post">
+                <div class="lol-form-group">
+                    <label for="username">Adresse email</label>
+                    <input type="email" value="{{ last_username }}" name="_username" id="username" class="lol-input" autocomplete="email" required autofocus>
+                </div>
+
+                <div class="lol-form-group">
+                    <label for="password">Mot de passe</label>
+                    <input type="password" name="_password" id="password" class="lol-input" autocomplete="current-password" required>
+                </div>
+
+                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
+
+                <button class="lol-btn lol-btn--open lol-auth-submit" type="submit">
+                    Se connecter
+                </button>
+            </form>
+
+            <div class="lol-auth-footer">
+                Pas encore de compte ? <a href="{{ path('app_register') }}">Créer un compte</a>
+            </div>
+        </div>
+    </main>
+{% endblock %}
