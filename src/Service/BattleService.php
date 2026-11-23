@@ -20,7 +20,7 @@ class BattleService
      * @return array<string, mixed>
      */
     public function createBattleState(Deck $playerDeck, ?Region $botRegion = null, ?BotDeck $botDeck = null): array
-    {
+    { 
     
         $playerCards = $playerDeck->getCards()->toArray();
     if (count($playerCards) !== 4) {
@@ -30,6 +30,7 @@ class BattleService
     if ($botDeck !== null && count($botDeck->getCards()) === 4) {
         $botCards = $botDeck->getCards()->toArray();
         $botName = sprintf('%s [%s]', $botDeck->getNom(), $botDeck->getDifficulte());
+        $botRegion = null;
     } else {
         $pool = $botRegion
             ? $this->cardRepository->findBy(['region' => $botRegion])
@@ -45,28 +46,8 @@ class BattleService
         $botName = $botRegion ? 'Escouade ' . $botRegion->getNom() : 'Bot Runeterra (Aléatoire)';
     }
 
-        $playerCards =$playerDeck->getCards()->toArray();
-        if (count($playerCards) !== 4) {
-            throw new \RuntimeException('Ton deck doit contenir exactement 4 champions.');
-        }
-
-        // Sélection de l'équipe adverse
-        $pool =$botRegion
-            ? $this->cardRepository->findBy(['region' =>$botRegion])
-            : $this->cardRepository->findAll();
-
-        if (count($pool) < 4) {$pool = $this->cardRepository->findAll();$botRegion = null;
-        }
-
-        shuffle($pool);
-        $botCards = array_slice($pool, 0, 4);
-
         [$playerTeam,$playerSynergy] = $this->buildTeam($playerCards);
         [$botTeam,$botSynergy] = $this->buildTeam($botCards);
-
-        $botName =$botRegion
-            ? 'Escouade ' . $botRegion->getNom()
-            : 'Bot Runeterra (Aléatoire)';
 
         $initialLogs = [
             sprintf('⚔️ Le combat commence : %s vs %s !', $playerDeck->getNom(),$botName),
