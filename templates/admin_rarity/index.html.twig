@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Rarity index{% endblock %}
+
+{% block body %}
+    <h1>Rarity index</h1>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Nom</th>
+                <th>Ordre</th>
+                <th>TauxDrop</th>
+                <th>CouleurHex</th>
+                <th>actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for rarity in rarities %}
+            <tr>
+                <td>{{ rarity.id }}</td>
+                <td>{{ rarity.nom }}</td>
+                <td>{{ rarity.ordre }}</td>
+                <td>{{ rarity.tauxDrop }}</td>
+                <td>{{ rarity.couleurHex }}</td>
+                <td>
+                    <a href="{{ path('app_admin_rarity_show', {'id': rarity.id}) }}">show</a>
+                    <a href="{{ path('app_admin_rarity_edit', {'id': rarity.id}) }}">edit</a>
+                </td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="6">no records found</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <a href="{{ path('app_admin_rarity_new') }}">Create new</a>
+{% endblock %}

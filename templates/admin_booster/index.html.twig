@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Booster index{% endblock %}
+
+{% block body %}
+    <h1>Booster index</h1>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Nom</th>
+                <th>ImagePack</th>
+                <th>NbCartes</th>
+                <th>EstActif</th>
+                <th>actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for booster in boosters %}
+            <tr>
+                <td>{{ booster.id }}</td>
+                <td>{{ booster.nom }}</td>
+                <td>{{ booster.imagePack }}</td>
+                <td>{{ booster.nbCartes }}</td>
+                <td>{{ booster.estActif ? 'Yes' : 'No' }}</td>
+                <td>
+                    <a href="{{ path('app_admin_booster_show', {'id': booster.id}) }}">show</a>
+                    <a href="{{ path('app_admin_booster_edit', {'id': booster.id}) }}">edit</a>
+                </td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="6">no records found</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <a href="{{ path('app_admin_booster_new') }}">Create new</a>
+{% endblock %}

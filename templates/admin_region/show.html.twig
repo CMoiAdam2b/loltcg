@@ -1,0 +1,42 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Region{% endblock %}
+
+{% block body %}
+    <h1>Region</h1>
+
+    <table class="table">
+        <tbody>
+            <tr>
+                <th>Id</th>
+                <td>{{ region.id }}</td>
+            </tr>
+            <tr>
+                <th>Nom</th>
+                <td>{{ region.nom }}</td>
+            </tr>
+            <tr>
+                <th>Slug</th>
+                <td>{{ region.slug }}</td>
+            </tr>
+            <tr>
+                <th>Description</th>
+                <td>{{ region.description }}</td>
+            </tr>
+            <tr>
+                <th>LogoImage</th>
+                <td>{{ region.logoImage }}</td>
+            </tr>
+            <tr>
+                <th>CouleurHex</th>
+                <td>{{ region.couleurHex }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <a href="{{ path('app_admin_region_index') }}">back to list</a>
+
+    <a href="{{ path('app_admin_region_edit', {'id': region.id}) }}">edit</a>
+
+    {{ include('admin_region/_delete_form.html.twig') }}
+{% endblock %}
