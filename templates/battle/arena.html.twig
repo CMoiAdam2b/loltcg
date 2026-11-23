@@ -239,7 +239,12 @@
             btnUlt.classList.toggle('is-ready', activePlayer.ultCharge >= 2 && canPlay);
 
             // Journal de combat
-            logListEl.innerHTML = state.log.map((line) => `<li>${line}</li>`).join('');
+            logListEl.innerHTML = '';
+            state.log.forEach((line) => {
+            const li = document.createElement('li');
+            li.textContent = line;
+            logListEl.appendChild(li);
+            });
 
             // Fin de combat
             if (state.status !== 'ongoing') {

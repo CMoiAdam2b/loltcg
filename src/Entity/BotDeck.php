@@ -27,7 +27,7 @@ class BotDeck
     private ?string $difficulte = null;
 
     #[ORM\Column]
-    private ?bool $estActif = null;
+    private ?bool $estActif = true;
 
     /**
      * @var Collection<int, Card>

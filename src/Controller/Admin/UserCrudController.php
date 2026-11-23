@@ -3,13 +3,14 @@
 namespace App\Controller\Admin;
 
 use App\Entity\User;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
-use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
-
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class UserCrudController extends AbstractCrudController
@@ -18,6 +19,10 @@ class UserCrudController extends AbstractCrudController
     {
         return User::class;
     }
+    public function configureActions(Actions $actions): Actions
+{
+    return $actions->disable(Action::NEW);
+}
 
     public function configureFields(string $pageName): iterable
 {
@@ -26,6 +31,12 @@ class UserCrudController extends AbstractCrudController
     yield EmailField::new('email');
     yield BooleanField::new('online', 'En ligne')->renderAsSwitch(false)->hideOnForm();
     yield DateTimeField::new('lastActivityAt', 'Dernière activité')->hideOnForm();
-    yield ArrayField::new('roles', 'Rôles');
+    yield ChoiceField::new('roles', 'Rôles')
+        ->setChoices([
+            'Joueur' => 'ROLE_USER',
+            'Administrateur' => 'ROLE_ADMIN',
+        ])
+        ->allowMultipleChoices()
+        ->renderExpanded();
 }
 }

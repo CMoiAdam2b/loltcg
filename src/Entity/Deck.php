@@ -6,6 +6,7 @@ use App\Repository\DeckRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: DeckRepository::class)]
 class Deck
@@ -26,6 +27,7 @@ class Deck
      * @var Collection<int, Card>
      */
     #[ORM\ManyToMany(targetEntity: Card::class)]
+    #[Assert\Count(min: 4, max: 4, exactMessage: 'Un deck doit contenir exactement 4 champions.')]
     private Collection $cards;
 
     #[ORM\Column]

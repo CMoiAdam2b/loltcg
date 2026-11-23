@@ -43,7 +43,11 @@ final class HomeController extends AbstractController
             return $this->json(['error' => 'Ce booster est indisponible.'], Response::HTTP_BAD_REQUEST);
         }
 
-        $cards = $openerService->open($user, $booster);
+        try {
+            $cards = $openerService->open($user, $booster);
+        } catch (\RuntimeException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
 
         return $this->json([
             'booster' => $booster->getNom(),

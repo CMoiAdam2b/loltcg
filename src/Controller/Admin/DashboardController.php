@@ -41,23 +41,21 @@ class DashboardController extends AbstractDashboardController
     }
 
     public function configureMenuItems(): iterable
-{
-    yield MenuItem::linkToDashboard('Tableau de bord', 'fa fa-home');
+    {
+        yield MenuItem::linkToDashboard('Tableau de bord', 'fa fa-home');
 
-    yield MenuItem::section('Joueurs');
-    yield MenuItem::linkTo(UserCrudController::class, 'Utilisateurs', 'fa fa-users');
-    yield MenuItem::section('Joueurs');
-    yield MenuItem::linkTo(UserCrudController::class, 'Utilisateurs', 'fa fa-users');
-    yield MenuItem::linkTo(DeckCrudController::class, 'Decks des joueurs', 'fa fa-layer-group');    
+        yield MenuItem::section('Joueurs');
+        yield MenuItem::linkTo(UserCrudController::class, 'Utilisateurs', 'fa fa-users');
+        yield MenuItem::linkTo(DeckCrudController::class, 'Decks des joueurs', 'fa fa-layer-group');
 
-    yield MenuItem::section('Contenu du jeu');
-    yield MenuItem::linkTo(BoosterCrudController::class, 'Boosters à ouvrir', 'fa fa-box-open');
-    yield MenuItem::linkTo(BotDeckCrudController::class, 'Decks à combattre (IA)', 'fa fa-khanda');
-    yield MenuItem::linkTo(CardCrudController::class, 'Cartes (Champions)', 'fa fa-id-card');
-    yield MenuItem::linkTo(RegionCrudController::class, 'Régions', 'fa fa-map');
-    yield MenuItem::linkTo(RarityCrudController::class, 'Raretés', 'fa fa-gem');
+        yield MenuItem::section('Contenu du jeu');
+        yield MenuItem::linkTo(BoosterCrudController::class, 'Boosters à ouvrir', 'fa fa-box-open');
+        yield MenuItem::linkTo(BotDeckCrudController::class, 'Decks à combattre (IA)', 'fa fa-khanda');
+        yield MenuItem::linkTo(CardCrudController::class, 'Cartes (Champions)', 'fa fa-id-card');
+        yield MenuItem::linkTo(RegionCrudController::class, 'Régions', 'fa fa-map');
+        yield MenuItem::linkTo(RarityCrudController::class, 'Raretés', 'fa fa-gem');
 
-    yield MenuItem::section('Navigation');
-    yield MenuItem::linkToRoute('Retour au site', 'fa fa-arrow-left', 'app_home');
-}
+        yield MenuItem::section('Navigation');
+        yield MenuItem::linkToRoute('Retour au site', 'fa fa-arrow-left', 'app_home');
+    }
 }

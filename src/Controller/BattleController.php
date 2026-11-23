@@ -23,6 +23,7 @@ final class BattleController extends AbstractController
     #[Route('/prepare/{id}', name: 'app_battle_prepare', methods: ['GET'])]
     public function prepare(Deck $deck, RegionRepository $regionRepository, BotDeckRepository $botDeckRepository): Response
     {
+
         /** @var User $user */
         $user = $this->getUser();
         if ($deck->getUser() !== $user) {
@@ -32,7 +33,7 @@ final class BattleController extends AbstractController
         return $this->render('battle/prepare.html.twig', [
             'deck' => $deck,
             'regions' => $regionRepository->findBy([], ['nom' => 'ASC']),
-            'botDecks' => $botDeckRepository->findBy([], ['nom' => 'ASC']),
+            'botDecks' => $botDeckRepository->findBy(['estActif' => true], ['nom' => 'ASC']),
         ]);
     }
 
@@ -46,8 +47,6 @@ final class BattleController extends AbstractController
     ): Response {
         /** @var User $user */
         $user = $this->getUser();
-        $botDeckId = $request->request->get('bot_deck');
-        $botDeck = $botDeckId ? $botDeckRepository->find((int) $botDeckId) : null;
         if ($deck->getUser() !== $user) {
             throw $this->createAccessDeniedException('Ce deck ne t\'appartient pas.');
         }
@@ -57,10 +56,21 @@ final class BattleController extends AbstractController
             return $this->redirectToRoute('app_battle_prepare', ['id' => $deck->getId()]);
         }
 
+        $botDeckId = $request->request->get('bot_deck');
+        $botDeck = $botDeckId
+            ? $botDeckRepository->findOneBy(['id' => (int) $botDeckId, 'estActif' => true])
+            : null;
+
         $regionId = $request->request->get('bot_region');
         $botRegion = $regionId ? $regionRepository->find((int) $regionId) : null;
 
-        $state = $battleService->createBattleState($deck, $botRegion, $botDeck);
+        try {
+            $state = $battleService->createBattleState($deck, $botRegion, $botDeck);
+        } catch (\RuntimeException $e) {
+            $this->addFlash('error', $e->getMessage());
+            return $this->redirectToRoute('app_deck_index');
+        }
+
         $request->getSession()->set(self::SESSION_KEY, $state);
 
         return $this->redirectToRoute('app_battle_arena');

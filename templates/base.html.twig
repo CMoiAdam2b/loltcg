@@ -17,6 +17,9 @@
             <script src="https://cdn.jsdelivr.net/npm/idiomorph"></script>
             <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
         {% endif %}
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
     </head>
     <body data-turbo="false">
         <nav class="lol-navbar">
@@ -60,6 +63,14 @@
                 
             </div>
         </nav>
+
+        {% for label, messages in app.flashes %}
+            {% for message in messages %}
+                <div class="{{ label == 'error' ? 'lol-alert-error' : 'deck-synergy-badge' }}" style="max-width: 1320px; margin: 1rem auto 0; display: block; padding: 0.85rem 1.2rem;">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endfor %}
         {% block body %}{% endblock %}
     </body>
 </html>
