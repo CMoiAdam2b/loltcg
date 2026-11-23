@@ -257,4 +257,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     return $this->lastActivityAt > new \DateTimeImmutable('-5 minutes');
 }
+
+public function __toString(): string
+{
+    return $this->username ?? $this->email ?? '';
+}
 }

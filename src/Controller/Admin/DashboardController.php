@@ -46,6 +46,9 @@ class DashboardController extends AbstractDashboardController
 
     yield MenuItem::section('Joueurs');
     yield MenuItem::linkTo(UserCrudController::class, 'Utilisateurs', 'fa fa-users');
+    yield MenuItem::section('Joueurs');
+    yield MenuItem::linkTo(UserCrudController::class, 'Utilisateurs', 'fa fa-users');
+    yield MenuItem::linkTo(DeckCrudController::class, 'Decks des joueurs', 'fa fa-layer-group');    
 
     yield MenuItem::section('Contenu du jeu');
     yield MenuItem::linkTo(BoosterCrudController::class, 'Boosters à ouvrir', 'fa fa-box-open');
