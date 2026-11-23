@@ -1011,3 +1011,244 @@ h3,
     flex-wrap: wrap;
     justify-content: center;
 }
+
+/* ===== COLLECTION & CATALOGUE ===== */
+.collection-page {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+}
+
+.collection-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1.5rem;
+    margin-bottom: 1.8rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--lol-gold-border);
+}
+
+.collection-header h1 {
+    font-size: 1.85rem;
+    color: var(--lol-gold);
+}
+
+.collection-subtitle {
+    margin-top: 0.35rem;
+    font-size: 0.9rem;
+    color: var(--lol-text-muted);
+}
+
+/* Barre de progression */
+.collection-progress-box {
+    min-width: 260px;
+    flex: 0 1 340px;
+}
+
+.collection-progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    margin-bottom: 0.45rem;
+    color: var(--lol-text-muted);
+}
+
+.collection-progress-label strong {
+    color: var(--lol-cyan);
+}
+
+.collection-progress-track {
+    height: 10px;
+    background: rgba(1, 10, 19, 0.9);
+    border: 1px solid var(--lol-gold-dark);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.collection-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--lol-gold), var(--lol-cyan));
+    box-shadow: 0 0 12px rgba(10, 200, 185, 0.55);
+    transition: width 0.4s ease;
+}
+
+/* Onglets Toutes / Possédées / Manquantes */
+.status-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.status-tab {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--lol-gold-border);
+    background: rgba(9, 20, 40, 0.8);
+    color: var(--lol-text-muted);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.status-tab:hover,
+.status-tab.is-active {
+    border-color: var(--lol-cyan);
+    color: var(--lol-gold-light);
+    background: rgba(10, 200, 185, 0.14);
+}
+
+/* Barre de filtres par région */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 2rem;
+}
+
+.filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--lol-gold-border);
+    background: rgba(9, 20, 40, 0.75);
+    color: var(--lol-text-muted);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.filter-pill__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pill-color, var(--lol-gold));
+}
+
+.filter-pill:hover {
+    border-color: var(--pill-color, var(--lol-gold));
+    color: var(--lol-gold-light);
+}
+
+.filter-pill.is-active {
+    border-color: var(--pill-color, var(--lol-cyan));
+    background: color-mix(in srgb, var(--pill-color, #0ac8b9) 22%, #091428);
+    color: #ffffff;
+    box-shadow: 0 0 12px
+        color-mix(in srgb, var(--pill-color, #0ac8b9) 35%, transparent);
+}
+
+/* Grille des cartes */
+.cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.4rem;
+}
+
+.tcg-grid-card {
+    position: relative;
+    height: 330px;
+    border-radius: 11px;
+    overflow: hidden;
+    background: #091428;
+    border: 2px solid var(--rarity-color, #9ca3af);
+    box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.65),
+        0 0 18px
+            color-mix(in srgb, var(--rarity-color, #9ca3af) 30%, transparent);
+    transition:
+        transform 0.25s ease,
+        box-shadow 0.25s ease,
+        filter 0.25s ease;
+}
+
+.tcg-grid-card:hover {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow:
+        0 16px 32px rgba(0, 0, 0, 0.8),
+        0 0 26px
+            color-mix(in srgb, var(--rarity-color, #9ca3af) 55%, transparent);
+}
+
+.tcg-grid-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+}
+
+.tcg-grid-card__qty {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    padding: 0.2rem 0.55rem;
+    border-radius: 4px;
+    background: rgba(1, 10, 19, 0.88);
+    border: 1px solid var(--lol-gold);
+    color: var(--lol-gold-light);
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.tcg-grid-card__lock {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    padding: 0.2rem 0.55rem;
+    border-radius: 4px;
+    background: rgba(1, 10, 19, 0.88);
+    border: 1px solid #4b5563;
+    color: #9ca3af;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.tcg-grid-card__region {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    background: rgba(1, 10, 19, 0.82);
+    border-left: 3px solid var(--region-color, var(--lol-gold));
+    color: var(--lol-gold-light);
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+/* Carte non possédée dans le Catalogue */
+.tcg-grid-card--locked {
+    border-color: #2d3748;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.tcg-grid-card--locked img {
+    filter: grayscale(100%) brightness(0.38);
+    transition: filter 0.25s ease;
+}
+
+.tcg-grid-card--locked:hover img {
+    filter: grayscale(70%) brightness(0.58);
+}
+
+.collection-empty {
+    text-align: center;
+    padding: 4rem 1.5rem;
+    background: rgba(9, 20, 40, 0.65);
+    border: 1px dashed var(--lol-gold-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.4rem;
+    color: var(--lol-text-muted);
+}

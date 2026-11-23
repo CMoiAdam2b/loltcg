@@ -1,0 +1,108 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Toutes les cartes — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main class="collection-page">
+        <header class="collection-header">
+            <div>
+                <h1>Catalogue de Runeterra</h1>
+                <p class="collection-subtitle">
+                    Toutes les cartes existantes ({{ cards|length }} affichée(s) sur {{ totalAllCards }})
+                </p>
+            </div>
+
+            {% if app.user %}
+                <div class="status-tabs">
+                    <a
+                        href="{{ path('app_catalogue', {region: currentRegion, status: 'all'}) }}"
+                        class="status-tab {{ currentStatus == 'all' ? 'is-active' : '' }}"
+                    >
+                        Toutes
+                    </a>
+                    <a
+                        href="{{ path('app_catalogue', {region: currentRegion, status: 'owned'}) }}"
+                        class="status-tab {{ currentStatus == 'owned' ? 'is-active' : '' }}"
+                    >
+                        Possédées ({{ ownedCount }})
+                    </a>
+                    <a
+                        href="{{ path('app_catalogue', {region: currentRegion, status: 'missing'}) }}"
+                        class="status-tab {{ currentStatus == 'missing' ? 'is-active' : '' }}"
+                    >
+                        Manquantes ({{ totalAllCards - ownedCount }})
+                    </a>
+                </div>
+            {% else %}
+                <a href="{{ path('app_login') }}" class="lol-btn lol-btn--locked" style="padding: 0.65rem 1.25rem; font-size: 0.8rem;">
+                    Connecte-toi pour suivre tes cartes manquantes
+                </a>
+            {% endif %}
+        </header>
+
+        {# Filtres par région #}
+        <div class="filter-bar">
+            <a
+                href="{{ path('app_catalogue', {status: currentStatus}) }}"
+                class="filter-pill {{ currentRegion is null ? 'is-active' : '' }}"
+            >
+                Toutes les régions
+            </a>
+
+            {% for region in regions %}
+                <a
+                    href="{{ path('app_catalogue', {region: region.slug, status: currentStatus}) }}"
+                    class="filter-pill {{ currentRegion == region.slug ? 'is-active' : '' }}"
+                    style="--pill-color: {{ region.couleurHex }};"
+                >
+                    <span class="filter-pill__dot"></span>
+                    {{ region.nom }}
+                </a>
+            {% endfor %}
+        </div>
+
+        {# Grille du catalogue #}
+        {% if cards is empty %}
+            <div class="collection-empty">
+                <p>Aucune carte ne correspond à ces filtres.</p>
+                <a href="{{ path('app_catalogue') }}" class="lol-btn lol-btn--subtle">Réinitialiser les filtres</a>
+            </div>
+        {% else %}
+            <div class="cards-grid">
+                {% for card in cards %}
+                    {% set qty = ownedQuantities[card.id] ?? 0 %}
+                    {% set isLocked = app.user and qty == 0 %}
+
+                    <article
+                        class="tcg-grid-card {{ isLocked ? 'tcg-grid-card--locked' : '' }}"
+                        style="--rarity-color: {{ card.rarity.couleurHex }};"
+                    >
+                        {% if app.user %}
+                            {% if qty > 0 %}
+                                <span class="tcg-grid-card__qty">x{{ qty }}</span>
+                            {% else %}
+                                <span class="tcg-grid-card__lock">Non obtenue</span>
+                            {% endif %}
+                        {% endif %}
+
+                        <span class="tcg-grid-card__region" style="--region-color: {{ card.region.couleurHex }};">
+                            {{ card.region.nom }}
+                        </span>
+
+                        <img src="{{ card.image }}" alt="{{ card.nom }}" loading="lazy">
+
+                        <div class="tcg-card__info">
+                            <span class="tcg-card__rarity">{{ card.rarity.nom }}</span>
+                            <div class="tcg-card__name">{{ card.nom }}</div>
+                            <div class="tcg-card__title">{{ card.titre }}</div>
+                            <div class="tcg-card__stats">
+                                <span>ATK {{ card.attaque ?? '-' }}</span>
+                                <span>PV {{ card.pv ?? '-' }}</span>
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </main>
+{% endblock %}

@@ -23,7 +23,7 @@
             {# Gauche : Avatar cliquable vers la collection (connecté) ou Titre (invité) #}
             <div>
                 {% if app.user %}
-                    <a href="#" class="lol-profile-link" title="Voir ma collection">
+                    <a href="{{ path('app_collection') }}" class="lol-profile-link" title="Voir ma collection">
                         <div class="lol-avatar-frame">
                             {% if app.user.avatar %}
                                 <img src="{{ app.user.avatar }}" alt="Avatar de {{ app.user.username }}">
@@ -44,7 +44,7 @@
             {# Droite : Navigation principale et authentification #}
             <div class="lol-nav-links">
                 <a href="{{ path('app_home') }}" class="lol-nav-link">Boosters</a>
-                <a href="#" class="lol-nav-link">Toutes les cartes</a>
+                <a href="{{ path('app_catalogue') }}" class="lol-nav-link">Toutes les cartes</a>
                 {% if is_granted('ROLE_ADMIN') %}
                     <a href="{{ path('app_admin_card_index') }}" class="lol-nav-link" style="color: var(--lol-gold);">Admin</a>
                 {% endif %}

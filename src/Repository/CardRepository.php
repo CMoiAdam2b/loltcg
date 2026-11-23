@@ -11,6 +11,27 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class CardRepository extends ServiceEntityRepository
 {
+    /**
+ * Retourne toutes les cartes existantes triées de Commune à Mythique, avec filtre optionnel par région.
+ *
+ * @return Card[]
+ */
+    public function findAllWithFilters(?string $regionSlug = null): array
+    {
+        $qb = $this->createQueryBuilder('c')
+            ->innerJoin('c.rarity', 'ra')->addSelect('ra')
+            ->innerJoin('c.region', 're')->addSelect('re')
+            ->orderBy('ra.ordre', 'ASC')
+            ->addOrderBy('c.nom', 'ASC');
+
+        if ($regionSlug) {
+            $qb->andWhere('re.slug = :slug')
+                ->setParameter('slug', $regionSlug);
+        }
+
+        return $qb->getQuery()->getResult();
+}
+    
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Card::class);
