@@ -113,7 +113,7 @@
         {% include 'collection/_card_preview_dialog.html.twig' %}
 
         {% if totalPages > 1 %}
-            <nav class="filter-bar" aria-label="Pagination du catalogue">
+            <nav class="filter-bar filter-bar--pagination" aria-label="Pagination du catalogue">
                 {% if currentPage > 1 %}
                     <a class="filter-pill" href="{{ path('app_catalogue', {region: currentRegion, status: currentStatus, page: currentPage - 1}) }}">Précédent</a>
                 {% endif %}
