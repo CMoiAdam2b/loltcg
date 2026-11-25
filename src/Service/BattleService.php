@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\BotDeck;
 use App\Entity\Card;
 use App\Entity\Deck;
+use App\Entity\Potion;
 use App\Entity\Region;
 use App\Repository\CardRepository;
 
@@ -12,7 +13,6 @@ class BattleService
 {
     private const MANA_REGEN_RATE = 0.10;
     private const MANA_ON_KILL = 20;
-    private const POTION_RESTORE_RATE = 0.30;
 
     public function __construct(
         private CardRepository $cardRepository,
@@ -91,7 +91,12 @@ class BattleService
      * @param array<string, mixed> $state
      * @return array<string, mixed>
      */
-    public function executePlayerAction(array $state, string $action, ?int $targetIndex = null): array
+    public function executePlayerAction(
+        array $state,
+        string $action,
+        ?int $targetIndex = null,
+        ?Potion $potion = null,
+    ): array
     {
         if (($state['status'] ?? '') !== 'ongoing') {
             return $state;
@@ -130,20 +135,12 @@ class BattleService
             $state['lastEvents'] = $events;
 
             return $state;
-        } elseif ($action === 'use_health_potion' || $action === 'use_mana_potion') {
-            $restored = $this->usePotion($state['player']['team'][$playerIndex], $action);
-            $fighter = $state['player']['team'][$playerIndex];
-            $this->pushLog($state, sprintf(
-                '🧪 %s utilise une potion et récupère %d %s.',
-                $fighter['nom'],
-                $restored,
-                $action === 'use_health_potion' ? 'PV' : 'mana',
-            ));
-            $events[] = [
-                'type' => 'player_potion',
-                'resource' => $action === 'use_health_potion' ? 'health' : 'mana',
-                'amount' => $restored,
-            ];
+        } elseif ($action === 'use_potion') {
+            if ($potion === null) {
+                throw new \InvalidArgumentException('Potion invalide.');
+            }
+
+            $this->applyPotion($state, $potion, $events, $playerIndex, $botIndex);
         } elseif (in_array($action, ['attack', 'skill', 'ultimate'], true)) {
             $this->applyPlayerAttack($state, $action, $events, $playerIndex, $botIndex);
         } else {
@@ -238,17 +235,26 @@ class BattleService
             $isUltimate = $action === 'ultimate';
         }
 
-        $bot['hp'] = max(0, $bot['hp'] - $damage);
+        [$damageDealt, $absorbed] = $this->dealDamage($bot, $damage);
         $this->pushLog($state, sprintf(
             '⚔️ [Tour %d] %s %s sur %s : -%d PV%s.',
             $state['turn'],
             $player['nom'],
             $label,
             $bot['nom'],
-            $damage,
+            $damageDealt,
             $isCrit ? ' (CRITIQUE !)' : '',
         ));
-        $events[] = ['type' => 'bot_hit', 'damage' => $damage, 'isUlt' => $isUltimate, 'isCrit' => $isCrit];
+        if ($absorbed > 0) {
+            $this->pushLog($state, sprintf('🛡️ Le bouclier de %s absorbe %d dégâts.', $bot['nom'], $absorbed));
+        }
+        $events[] = [
+            'type' => 'bot_hit',
+            'damage' => $damageDealt,
+            'absorbed' => $absorbed,
+            'isUlt' => $isUltimate,
+            'isCrit' => $isCrit,
+        ];
 
         if ($bot['hp'] === 0) {
             $bot['alive'] = false;
@@ -278,16 +284,25 @@ class BattleService
             $isUltimate = $action === 'ultimate';
         }
 
-        $player['hp'] = max(0, $player['hp'] - $damage);
+        [$damageDealt, $absorbed] = $this->dealDamage($player, $damage);
         $this->pushLog($state, sprintf(
             '🛡️ [Bot] %s %s sur %s : -%d PV%s.',
             $bot['nom'],
             $label,
             $player['nom'],
-            $damage,
+            $damageDealt,
             $isCrit ? ' (CRITIQUE !)' : '',
         ));
-        $events[] = ['type' => 'player_hit', 'damage' => $damage, 'isUlt' => $isUltimate, 'isCrit' => $isCrit];
+        if ($absorbed > 0) {
+            $this->pushLog($state, sprintf('🛡️ Le bouclier de %s absorbe %d dégâts.', $player['nom'], $absorbed));
+        }
+        $events[] = [
+            'type' => 'player_hit',
+            'damage' => $damageDealt,
+            'absorbed' => $absorbed,
+            'isUlt' => $isUltimate,
+            'isCrit' => $isCrit,
+        ];
     }
 
     /**
@@ -309,31 +324,124 @@ class BattleService
     /**
      * @param array<string, mixed> $fighter
      */
-    private function usePotion(array &$fighter, string $action): int
+    private function applyPotion(
+        array &$state,
+        Potion $potion,
+        array &$events,
+        int $playerIndex,
+        int $botIndex,
+    ): void
     {
-        if ($action === 'use_health_potion') {
-            $missingHealth = $fighter['maxHp'] - $fighter['hp'];
-            if ($missingHealth < 1) {
-                throw new \InvalidArgumentException('Les PV de ce champion sont déjà au maximum.');
-            }
-
-            $restored = min($missingHealth, max(1, (int) ceil($fighter['maxHp'] * self::POTION_RESTORE_RATE)));
-            $fighter['hp'] += $restored;
-
-            return $restored;
+        $percentage = $potion->getEffectPercent();
+        if ($percentage < 1 || $percentage > 100) {
+            throw new \InvalidArgumentException('Le pourcentage de cette potion est invalide.');
         }
 
-        if ($fighter['mana'] >= $fighter['maxMana']) {
-            throw new \InvalidArgumentException('Le mana de ce champion est déjà au maximum.');
+        $player = &$state['player']['team'][$playerIndex];
+        $bot = &$state['bot']['team'][$botIndex];
+
+        switch ($potion->getEffectType()) {
+            case Potion::EFFECT_HEALTH:
+                $amount = $this->restoreResource($player, 'hp', 'maxHp', $percentage, 'PV');
+                $this->pushLog($state, sprintf(
+                    '🧪 [Tour %d] %s utilise %s et récupère %d PV.',
+                    $state['turn'],
+                    $player['nom'],
+                    $potion->getName(),
+                    $amount,
+                ));
+                $events[] = ['type' => 'player_potion', 'effectType' => Potion::EFFECT_HEALTH, 'amount' => $amount];
+                break;
+
+            case Potion::EFFECT_MANA:
+                $amount = $this->restoreResource($player, 'mana', 'maxMana', $percentage, 'mana');
+                $this->pushLog($state, sprintf(
+                    '🧪 [Tour %d] %s utilise %s et récupère %d mana.',
+                    $state['turn'],
+                    $player['nom'],
+                    $potion->getName(),
+                    $amount,
+                ));
+                $events[] = ['type' => 'player_potion', 'effectType' => Potion::EFFECT_MANA, 'amount' => $amount];
+                break;
+
+            case Potion::EFFECT_SHIELD:
+                $amount = max(1, (int) ceil($player['maxHp'] * $percentage / 100));
+                $player['shield'] += $amount;
+                $this->pushLog($state, sprintf(
+                    '🧪 [Tour %d] %s utilise %s et gagne un bouclier de %d PV.',
+                    $state['turn'],
+                    $player['nom'],
+                    $potion->getName(),
+                    $amount,
+                ));
+                $events[] = ['type' => 'player_potion', 'effectType' => Potion::EFFECT_SHIELD, 'amount' => $amount];
+                break;
+
+            case Potion::EFFECT_DAMAGE:
+                $rawDamage = max(1, (int) ceil($bot['maxHp'] * $percentage / 100));
+                [$damage, $absorbed] = $this->dealDamage($bot, $rawDamage);
+                $this->pushLog($state, sprintf(
+                    '🧪 [Tour %d] %s utilise %s et inflige %d dégâts à %s.',
+                    $state['turn'],
+                    $player['nom'],
+                    $potion->getName(),
+                    $rawDamage,
+                    $bot['nom'],
+                ));
+                if ($absorbed > 0) {
+                    $this->pushLog($state, sprintf('🛡️ Le bouclier de %s absorbe %d dégâts.', $bot['nom'], $absorbed));
+                }
+                $events[] = [
+                    'type' => 'bot_hit',
+                    'damage' => $damage,
+                    'absorbed' => $absorbed,
+                    'isUlt' => false,
+                    'isCrit' => false,
+                ];
+                if ($bot['hp'] === 0) {
+                    $bot['alive'] = false;
+                }
+                break;
+
+            default:
+                throw new \InvalidArgumentException('Effet de potion invalide.');
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $fighter
+     */
+    private function restoreResource(
+        array &$fighter,
+        string $resource,
+        string $maximum,
+        int $percentage,
+        string $label,
+    ): int {
+        $missing = $fighter[$maximum] - $fighter[$resource];
+        if ($missing < 1) {
+            throw new \InvalidArgumentException(sprintf('La ressource %s est déjà au maximum.', $label));
         }
 
-        $previousMana = $fighter['mana'];
-        $fighter['mana'] = min(
-            $fighter['maxMana'],
-            $fighter['mana'] + max(1, (int) ceil($fighter['maxMana'] * self::POTION_RESTORE_RATE)),
-        );
+        $restored = min($missing, max(1, (int) ceil($fighter[$maximum] * $percentage / 100)));
+        $fighter[$resource] += $restored;
 
-        return $fighter['mana'] - $previousMana;
+        return $restored;
+    }
+
+    /**
+     * @param array<string, mixed> $fighter
+     * @return array{0: int, 1: int}
+     */
+    private function dealDamage(array &$fighter, int $damage): array
+    {
+        $absorbed = min($fighter['shield'], $damage);
+        $fighter['shield'] -= $absorbed;
+        $healthDamage = $damage - $absorbed;
+        $fighter['hp'] = max(0, $fighter['hp'] - $healthDamage);
+
+        return [$healthDamage, $absorbed];
     }
 
     /**
@@ -407,6 +515,7 @@ class BattleService
                 'hp' => $maxHp,
                 'maxMana' => $maxMana,
                 'mana' => $maxMana,
+                'shield' => 0,
                 'manaResource' => $card->getManaResource(),
                 'basicSkill' => [
                     'name' => $card->getBasicSkillName(),

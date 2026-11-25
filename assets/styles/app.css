@@ -2036,6 +2036,22 @@ h3,
     line-height: 1.2;
 }
 
+.arena-potion-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.5rem;
+}
+
+.arena-potion-action {
+    min-width: 0;
+    padding: 0.7rem 0.8rem;
+}
+
+.arena-potion-empty {
+    color: var(--lol-text-muted);
+    text-align: center;
+}
+
 .arena-skill-row {
     display: flex;
     align-items: stretch;
@@ -2221,6 +2237,14 @@ h3,
     font-size: 0.75rem;
 }
 
+.fighter-shield-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.45rem;
+    color: #a5f3fc;
+    font-size: 0.75rem;
+}
+
 .fighter-mana-track {
     height: 6px;
     margin-top: 0.2rem;
@@ -2292,10 +2316,6 @@ h3,
 .potion-shop__card p {
     color: var(--lol-text-muted);
     line-height: 1.5;
-}
-
-.potion-shop__card .potion-shop__stock {
-    color: var(--lol-cyan);
 }
 
 .potion-shop__icon {

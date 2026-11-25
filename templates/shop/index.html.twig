@@ -7,32 +7,34 @@
         <header class="potion-shop__header">
             <p class="potion-shop__eyebrow">Prépare ton équipe</p>
             <h1>Boutique de potions</h1>
-            <p>Chaque potion coûte {{ potionCost }} pièces et restaure 30 % de la ressource maximale du champion actif.</p>
+            <p>Choisis une potion pour aider ton équipe ou affaiblir l’adversaire en combat.</p>
             <strong class="potion-shop__wallet">{{ app.user.pieces }} pièces</strong>
         </header>
 
         <section class="potion-shop__grid" aria-label="Potions disponibles">
-            <article class="potion-shop__card">
-                <span class="potion-shop__icon" aria-hidden="true">♥</span>
-                <h2>Potion de vie</h2>
-                <p>Rend jusqu’à 30 % des PV max du champion actif en combat.</p>
-                <p class="potion-shop__stock">En stock : {{ app.user.healthPotions }}</p>
-                <form method="post" action="{{ path('app_potion_buy', {type: 'health'}) }}">
-                    <input type="hidden" name="_token" value="{{ csrf_token('buy_potion_health') }}">
-                    <button class="lol-btn lol-btn--open" type="submit">Acheter · {{ potionCost }} pièces</button>
-                </form>
-            </article>
-
-            <article class="potion-shop__card">
-                <span class="potion-shop__icon potion-shop__icon--mana" aria-hidden="true">✦</span>
-                <h2>Potion de mana</h2>
-                <p>Rend jusqu’à 30 % du mana max du champion actif en combat.</p>
-                <p class="potion-shop__stock">En stock : {{ app.user.manaPotions }}</p>
-                <form method="post" action="{{ path('app_potion_buy', {type: 'mana'}) }}">
-                    <input type="hidden" name="_token" value="{{ csrf_token('buy_potion_mana') }}">
-                    <button class="lol-btn lol-btn--open" type="submit">Acheter · {{ potionCost }} pièces</button>
-                </form>
-            </article>
+            {% for potion in potions %}
+                {% set icon = potion.effectType == 'health'
+                    ? '♥'
+                    : (potion.effectType == 'mana'
+                        ? '✦'
+                        : (potion.effectType == 'shield' ? '🛡' : '⚔')) %}
+                <article class="potion-shop__card">
+                    <span class="potion-shop__icon" aria-hidden="true">{{ icon }}</span>
+                    <h2>{{ potion.name }}</h2>
+                    {% if potion.description %}
+                        <p>{{ potion.description }}</p>
+                    {% endif %}
+                    <p>{{ potion.effectLabel }} · {{ potion.effectPercent }} %</p>
+                    <form method="post" action="{{ path('app_potion_buy', {id: potion.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('buy_potion_' ~ potion.id) }}">
+                        <button class="lol-btn lol-btn--open" type="submit">
+                            Acheter · {{ potion.price }} pièces
+                        </button>
+                    </form>
+                </article>
+            {% else %}
+                <p>Aucune potion n’est actuellement disponible.</p>
+            {% endfor %}
         </section>
     </main>
 {% endblock %}

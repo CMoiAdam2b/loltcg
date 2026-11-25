@@ -5,6 +5,7 @@ namespace App\Tests\Service;
 use App\Entity\BotDeck;
 use App\Entity\Card;
 use App\Entity\Deck;
+use App\Entity\Potion;
 use App\Entity\Rarity;
 use App\Entity\Region;
 use App\Repository\CardRepository;
@@ -63,16 +64,57 @@ final class BattleServiceTest extends TestCase
         self::assertSame($botHp, $state['bot']['team'][0]['hp']);
     }
 
-    public function testManaPotionRestoresThirtyPercentBeforeTheBotResponds(): void
+    public function testManaPotionRestoresConfiguredPercentBeforeTheBotResponds(): void
     {
         [$service, $deck, $botDeck] = $this->createBattle();
         $state = $service->createBattleState($deck, botDeck: $botDeck);
         $state['player']['team'][0]['mana'] = 20;
+        $potion = (new Potion())
+            ->setName('Potion de mana')
+            ->setEffectType(Potion::EFFECT_MANA)
+            ->setEffectPercent(20);
 
-        $state = $service->executePlayerAction($state, 'use_mana_potion');
+        $state = $service->executePlayerAction($state, 'use_potion', potion: $potion);
 
-        self::assertSame(60, $state['player']['team'][0]['mana']);
+        self::assertSame(50, $state['player']['team'][0]['mana']);
         self::assertSame(2, $state['turn']);
+    }
+
+    public function testShieldPotionAbsorbsIncomingDamage(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $potion = (new Potion())
+            ->setName('Potion de bouclier')
+            ->setEffectType(Potion::EFFECT_SHIELD)
+            ->setEffectPercent(25);
+
+        $state = $service->executePlayerAction($state, 'use_potion', potion: $potion);
+
+        self::assertSame(300, $state['player']['team'][0]['hp']);
+        self::assertGreaterThan(0, $state['lastEvents'][1]['absorbed']);
+        self::assertSame(
+            75 - $state['lastEvents'][1]['absorbed'],
+            $state['player']['team'][0]['shield'],
+        );
+    }
+
+    public function testDamagePotionUsesEnemyMaxHealthAndRespectsItsShield(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $state['bot']['team'][0]['shield'] = 50;
+        $potion = (new Potion())
+            ->setName('Potion de dégâts')
+            ->setEffectType(Potion::EFFECT_DAMAGE)
+            ->setEffectPercent(10);
+
+        $state = $service->executePlayerAction($state, 'use_potion', potion: $potion);
+
+        self::assertSame(2750, $state['bot']['team'][0]['hp']);
+        self::assertSame(250, $state['lastEvents'][0]['damage']);
+        self::assertSame(50, $state['lastEvents'][0]['absorbed']);
+        self::assertSame(0, $state['bot']['team'][0]['shield']);
     }
 
     /**

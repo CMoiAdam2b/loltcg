@@ -51,6 +51,7 @@ class DashboardController extends AbstractDashboardController
 
         yield MenuItem::section('Contenu du jeu');
         yield MenuItem::linkTo(BoosterCrudController::class, 'Boosters à ouvrir', 'fa fa-box-open');
+        yield MenuItem::linkTo(PotionCrudController::class, 'Potions', 'fa fa-flask');
         yield MenuItem::linkTo(BotDeckCrudController::class, 'Decks à combattre (IA)', 'fa fa-khanda');
         yield MenuItem::linkTo(CardCrudController::class, 'Cartes (Champions)', 'fa fa-id-card');
         yield MenuItem::linkTo(RegionCrudController::class, 'Régions', 'fa fa-map');

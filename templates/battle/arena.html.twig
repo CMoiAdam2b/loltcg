@@ -63,15 +63,7 @@
                         <button type="button" id="btn-ultimate-info" class="arena-info-button" aria-label="Afficher la description de l’ultime R">i</button>
                     </div>
 
-                    <button type="button" id="btn-health-potion" class="lol-btn arena-action-btn">
-                        🧪 Potion de vie
-                        <small id="btn-health-potion-count"></small>
-                    </button>
-
-                    <button type="button" id="btn-mana-potion" class="lol-btn arena-action-btn">
-                        ✦ Potion de mana
-                        <small id="btn-mana-potion-count"></small>
-                    </button>
+                    <div id="arena-potion-actions" class="arena-potion-actions" aria-label="Potions en inventaire"></div>
                 </div>
 
                 <dialog id="skill-description-dialog" class="arena-skill-dialog" aria-labelledby="skill-description-title">
@@ -171,8 +163,7 @@
         const btnUlt = document.getElementById('btn-ultimate');
         const btnSkillInfo = document.getElementById('btn-skill-info');
         const btnUltInfo = document.getElementById('btn-ultimate-info');
-        const btnHealthPotion = document.getElementById('btn-health-potion');
-        const btnManaPotion = document.getElementById('btn-mana-potion');
+        const potionActionsEl = document.getElementById('arena-potion-actions');
         const skillDescriptionDialog = document.getElementById('skill-description-dialog');
         const skillDescriptionTitle = document.getElementById('skill-description-title');
         const skillDescriptionText = document.getElementById('skill-description-text');
@@ -202,6 +193,7 @@
                         <div class="fighter-hp-track">
                             <div class="fighter-hp-fill" style="width: ${hpPct}%; background: ${hpColor};"></div>
                         </div>
+                        ${fighter.shield > 0 ? `<div class="fighter-shield-row">🛡 Bouclier <strong>${fighter.shield} PV</strong></div>` : ''}
 
                         <div class="fighter-mana-row">
                             <span>MANA</span>
@@ -244,14 +236,14 @@
                 `;
 
                 if (clickable && fighter.alive) {
-                    el.addEventListener('click', () => sendAction('switch', idx));
+                    el.addEventListener('click', () => sendAction('switch', { targetIndex: idx }));
                 }
 
                 container.appendChild(el);
             });
         };
 
-        const showDamagePopup = (slotEl, damage, isUlt, isCrit) => {
+        const showDamagePopup = (slotEl, damage, isUlt, isCrit, absorbed = 0) => {
             const card = slotEl.querySelector('.fighter-card');
             if (card) {
                 card.classList.remove('is-hit');
@@ -261,7 +253,9 @@
 
             const pop = document.createElement('div');
             pop.className = `damage-popup ${isUlt ? 'is-ult' : ''} ${isCrit ? 'is-crit' : ''}`;
-            pop.textContent = `-${damage}${isCrit ? ' CRIT!' : ''}`;
+            const damageText = damage > 0 ? `-${damage}` : '';
+            const shieldText = absorbed > 0 ? `🛡 ${absorbed}` : '';
+            pop.textContent = [damageText, shieldText, isCrit ? 'CRIT!' : ''].filter(Boolean).join(' ');
             slotEl.appendChild(pop);
             setTimeout(() => pop.remove(), 950);
         };
@@ -291,21 +285,17 @@
 
             // Boutons d'action
             const canPlay = state.status === 'ongoing' && !isBusy;
-            const inventory = state.inventory || { health: 0, mana: 0 };
             btnAttack.disabled = !canPlay;
             btnSkill.disabled = !canPlay || activePlayer.mana < activePlayer.basicSkill.cost;
             btnUlt.disabled = !canPlay || activePlayer.mana < activePlayer.ultimate.cost;
             btnUlt.classList.toggle('is-ready', activePlayer.mana >= activePlayer.ultimate.cost && canPlay);
-            btnHealthPotion.disabled = !canPlay || inventory.health < 1 || activePlayer.hp >= activePlayer.maxHp;
-            btnManaPotion.disabled = !canPlay || inventory.mana < 1 || activePlayer.mana >= activePlayer.maxMana;
+            renderPotionActions(Array.isArray(state.inventory) ? state.inventory : [], activePlayer, canPlay);
             document.getElementById('btn-skill-name').textContent = `🌀 ${activePlayer.basicSkill.name} (Q)`;
             document.getElementById('btn-skill-detail').textContent = `${activePlayer.basicSkill.cost} mana · dégâts x1,5`;
             btnSkillInfo.setAttribute('aria-label', `Afficher la description de ${activePlayer.basicSkill.name}`);
             document.getElementById('btn-ultimate-name').textContent = `🔥 ${activePlayer.ultimate.name} (R)`;
             document.getElementById('btn-ultimate-detail').textContent = `${activePlayer.ultimate.cost} mana · dégâts x2`;
             btnUltInfo.setAttribute('aria-label', `Afficher la description de ${activePlayer.ultimate.name}`);
-            document.getElementById('btn-health-potion-count').textContent = `Stock : ${inventory.health} · restaure 30 % des PV max`;
-            document.getElementById('btn-mana-potion-count').textContent = `Stock : ${inventory.mana} · restaure 30 % du mana max`;
 
             // Journal de combat
             logListEl.innerHTML = '';
@@ -336,14 +326,53 @@
             skillDescriptionDialog.showModal();
         };
 
-        const sendAction = async (action, targetIndex = null) => {
+        const renderPotionActions = (potions, activePlayer, canPlay) => {
+            potionActionsEl.replaceChildren();
+
+            if (potions.length === 0) {
+                const emptyMessage = document.createElement('small');
+                emptyMessage.className = 'arena-potion-empty';
+                emptyMessage.textContent = 'Aucune potion dans l’inventaire.';
+                potionActionsEl.appendChild(emptyMessage);
+
+                return;
+            }
+
+            const icons = {
+                health: '♥',
+                mana: '✦',
+                shield: '🛡',
+                damage: '⚔',
+            };
+
+            potions.forEach((potion) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'lol-btn arena-action-btn arena-potion-action';
+                button.disabled = !canPlay
+                    || (potion.effectType === 'health' && activePlayer.hp >= activePlayer.maxHp)
+                    || (potion.effectType === 'mana' && activePlayer.mana >= activePlayer.maxMana);
+                button.title = potion.description || '';
+
+                const name = document.createElement('span');
+                name.textContent = `${icons[potion.effectType] || '🧪'} ${potion.name}`;
+                const details = document.createElement('small');
+                details.textContent = `${potion.effectLabel} ${potion.effectPercent} % · Stock : ${potion.quantity}`;
+                button.append(name, details);
+                button.addEventListener('click', () => sendAction('use_potion', { potionId: potion.id }));
+                potionActionsEl.appendChild(button);
+            });
+        };
+
+        const sendAction = async (action, actionData = {}) => {
             if (isBusy || state.status !== 'ongoing') return;
             isBusy = true;
             btnAttack.disabled = true;
             btnSkill.disabled = true;
             btnUlt.disabled = true;
-            btnHealthPotion.disabled = true;
-            btnManaPotion.disabled = true;
+            potionActionsEl.querySelectorAll('button').forEach((button) => {
+                button.disabled = true;
+            });
 
             try {
                 const res = await fetch(actionUrl, {
@@ -353,7 +382,7 @@
                         'X-CSRF-TOKEN': csrfToken,
                         'Accept': 'application/json',
                     },
-                    body: JSON.stringify({ action, targetIndex }),
+                    body: JSON.stringify({ action, ...actionData }),
                 });
 
                 const data = await res.json();
@@ -375,9 +404,9 @@
                 // Lance les animations de dégâts renvoyées par le serveur
                 (state.lastEvents || []).forEach((ev, idx) => {
                     if (ev.type === 'bot_hit') {
-                        showDamagePopup(botActiveSlot, ev.damage, ev.isUlt, ev.isCrit);
+                        showDamagePopup(botActiveSlot, ev.damage, ev.isUlt, ev.isCrit, ev.absorbed);
                     } else if (ev.type === 'player_hit') {
-                        setTimeout(() => showDamagePopup(playerActiveSlot, ev.damage, ev.isUlt, ev.isCrit), idx * 240);
+                        setTimeout(() => showDamagePopup(playerActiveSlot, ev.damage, ev.isUlt, ev.isCrit, ev.absorbed), idx * 240);
                     }
                 });
             } catch (err) {
@@ -398,9 +427,6 @@
             state.player.team[state.player.activeIndex],
             'ultimate',
         ));
-        btnHealthPotion.addEventListener('click', () => sendAction('use_health_potion'));
-        btnManaPotion.addEventListener('click', () => sendAction('use_mana_potion'));
-
         render();
     };
 

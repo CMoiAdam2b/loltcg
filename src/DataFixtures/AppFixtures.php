@@ -4,6 +4,7 @@ namespace App\DataFixtures;
 
 use App\Entity\Booster;
 use App\Entity\Card;
+use App\Entity\Potion;
 use App\Entity\Rarity;
 use App\Entity\Region;
 use App\Entity\User;
@@ -24,6 +25,32 @@ class AppFixtures extends Fixture
 
     public function load(ObjectManager $manager): void
     {
+        foreach ([
+            [
+                'Potion de vie',
+                'Rend jusqu’à 30 % des PV max du champion actif.',
+                Potion::EFFECT_HEALTH,
+            ],
+            [
+                'Potion de mana',
+                'Rend jusqu’à 30 % du mana max du champion actif.',
+                Potion::EFFECT_MANA,
+            ],
+        ] as [$name, $description, $effectType]) {
+            if ($manager->getRepository(Potion::class)->findOneBy(['name' => $name]) !== null) {
+                continue;
+            }
+
+            $potion = (new Potion())
+                ->setName($name)
+                ->setDescription($description)
+                ->setPrice(50)
+                ->setEffectType($effectType)
+                ->setEffectPercent(30)
+                ->setActive(true);
+            $manager->persist($potion);
+        }
+
         if ($this->adminPassword !== '') {
             $admin = new User();
             $admin->setEmail('admin@runeterra.gg')

@@ -6,9 +6,11 @@ use App\Entity\Booster;
 use App\Entity\BotDeck;
 use App\Entity\Card;
 use App\Entity\Deck;
+use App\Entity\Potion;
 use App\Entity\Rarity;
 use App\Entity\Region;
 use App\Entity\User;
+use App\Entity\UserPotion;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -97,25 +99,47 @@ final class GameEconomyControllerTest extends WebTestCase
     public function testPlayerCanBuyPotionFromTheShopWithPieces(): void
     {
         [$user] = $this->createPlayerAndContent();
+        $potion = (new Potion())
+            ->setName('Potion de test')
+            ->setPrice(50)
+            ->setEffectType(Potion::EFFECT_MANA)
+            ->setEffectPercent(30);
+        $this->entityManager->persist($potion);
+        $this->entityManager->flush();
         $this->client->loginUser($user);
 
         $crawler = $this->client->request('GET', '/shop');
         $token = $crawler
-            ->filter('form[action="/shop/potion/mana/buy"] input[name="_token"]')
+            ->filter(sprintf('form[action="/shop/potion/%d/buy"] input[name="_token"]', $potion->getId()))
             ->attr('value');
-        $this->client->request('POST', '/shop/potion/mana/buy', ['_token' => $token]);
+        $this->client->request('POST', '/shop/potion/' . $potion->getId() . '/buy', ['_token' => $token]);
 
         self::assertResponseRedirects('/shop');
         $persistedUser = $this->entityManager->find(User::class, $user->getId());
         self::assertSame(150, $persistedUser?->getPieces());
-        self::assertSame(1, $persistedUser?->getManaPotions());
+        $inventoryItem = $this->entityManager->getRepository(UserPotion::class)->findOneBy([
+            'user' => $user,
+            'potion' => $potion,
+        ]);
+        self::assertSame(1, $inventoryItem?->getQuantity());
     }
 
     public function testBattlePotionConsumesStoredInventoryAndAnAction(): void
     {
         [$user, , $deck, $botDeck] = $this->createPlayerAndContent(withBattleDecks: true, playerAttack: 1);
-        $user->setHealthPotions(1);
+        $potion = (new Potion())
+            ->setName('Potion de vie')
+            ->setPrice(50)
+            ->setEffectType(Potion::EFFECT_HEALTH)
+            ->setEffectPercent(30);
+        $inventoryItem = (new UserPotion())
+            ->setUser($user)
+            ->setPotion($potion)
+            ->setQuantity(1);
+        $this->entityManager->persist($potion);
+        $this->entityManager->persist($inventoryItem);
         $this->entityManager->flush();
+        $inventoryItemId = $inventoryItem->getId();
         $this->client->loginUser($user);
 
         $crawler = $this->client->request('GET', '/battle/prepare/' . $deck->getId());
@@ -141,16 +165,19 @@ final class GameEconomyControllerTest extends WebTestCase
             'POST',
             '/battle/action',
             server: ['HTTP_X_CSRF_TOKEN' => $actionToken, 'CONTENT_TYPE' => 'application/json'],
-            content: json_encode(['action' => 'use_health_potion'], JSON_THROW_ON_ERROR),
+            content: json_encode(['action' => 'use_potion', 'potionId' => $potion->getId()], JSON_THROW_ON_ERROR),
         );
 
         self::assertResponseIsSuccessful();
         $response = json_decode($this->client->getResponse()->getContent(), true);
-        self::assertSame(0, $response['inventory']['health']);
+        self::assertSame([], $response['inventory']);
         self::assertSame(3, $response['turn']);
-        self::assertGreaterThan(100, $response['player']['team'][0]['hp']);
-        $persistedUser = $this->entityManager->find(User::class, $user->getId());
-        self::assertSame(0, $persistedUser?->getHealthPotions());
+        self::assertLessThanOrEqual(30000, $response['player']['team'][0]['hp']);
+        self::assertGreaterThan(29990, $response['player']['team'][0]['hp']);
+        self::assertStringContainsString('utilise Potion de vie et récupère', implode(' ', $response['log']));
+        $this->entityManager->clear();
+        $persistedInventoryItem = $this->entityManager->find(UserPotion::class, $inventoryItemId);
+        self::assertSame(0, $persistedInventoryItem?->getQuantity());
     }
 
     /**

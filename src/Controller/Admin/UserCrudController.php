@@ -31,8 +31,6 @@ class UserCrudController extends AbstractCrudController
     yield TextField::new('username', 'Pseudo');
     yield EmailField::new('email');
     yield IntegerField::new('pieces', 'Pièces');
-    yield IntegerField::new('healthPotions', 'Potions de vie');
-    yield IntegerField::new('manaPotions', 'Potions de mana');
     yield BooleanField::new('online', 'En ligne')->renderAsSwitch(false)->hideOnForm();
     yield DateTimeField::new('lastActivityAt', 'Dernière activité')->hideOnForm();
     yield ChoiceField::new('roles', 'Rôles')

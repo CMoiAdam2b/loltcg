@@ -3,8 +3,10 @@
 namespace App\Controller;
 
 use App\Entity\Deck;
+use App\Entity\Potion;
 use App\Entity\User;
 use App\Repository\BotDeckRepository;
+use App\Repository\PotionRepository;
 use App\Repository\RegionRepository;
 use App\Service\BattleService;
 use App\Service\BattleRewardService;
@@ -48,6 +50,7 @@ final class BattleController extends AbstractController
         BattleService $battleService,
         BotDeckRepository $botDeckRepository,
         BattleRewardService $battleRewardService,
+        PotionShopService $potionShopService,
     ): Response {
         /** @var User $user */
         $user = $this->getUser();
@@ -77,10 +80,7 @@ final class BattleController extends AbstractController
 
         $state['player']['userId'] = $user->getId();
         $state['player']['pieces'] = $user->getPieces();
-        $state['inventory'] = [
-            'health' => $user->getHealthPotions(),
-            'mana' => $user->getManaPotions(),
-        ];
+        $state['inventory'] = $potionShopService->getBattleInventory($user);
         $state['battleId'] = $battleRewardService->start(
             $user,
             $botDeck !== null && $botDeck->getCards()->count() === 4 ? $botDeck->getDifficulte() : 'Facile',
@@ -92,7 +92,7 @@ final class BattleController extends AbstractController
     }
 
     #[Route('/arena', name: 'app_battle_arena', methods: ['GET'])]
-    public function arena(Request $request): Response
+    public function arena(Request $request, PotionShopService $potionShopService): Response
     {
         /** @var User $user */
         $user = $this->getUser();
@@ -111,10 +111,7 @@ final class BattleController extends AbstractController
             return $this->redirectToRoute('app_deck_index');
         }
 
-        $state['inventory'] = [
-            'health' => $user->getHealthPotions(),
-            'mana' => $user->getManaPotions(),
-        ];
+        $state['inventory'] = $potionShopService->getBattleInventory($user);
         $request->getSession()->set(self::SESSION_KEY, $state);
 
         return $this->render('battle/arena.html.twig', [
@@ -128,8 +125,8 @@ final class BattleController extends AbstractController
         BattleService $battleService,
         BattleRewardService $battleRewardService,
         PotionShopService $potionShopService,
-    ): JsonResponse
-    {
+        PotionRepository $potionRepository,
+    ): JsonResponse {
         /** @var User $user */
         $user = $this->getUser();
 
@@ -164,32 +161,42 @@ final class BattleController extends AbstractController
             return $this->json(['error' => 'Cible invalide.'], Response::HTTP_BAD_REQUEST);
         }
 
+        $potionId = $payload['potionId'] ?? null;
+        if ($potionId !== null && !is_int($potionId)) {
+            return $this->json(['error' => 'Potion invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $potion = null;
+        if ($payload['action'] === 'use_potion') {
+            if ($potionId === null) {
+                return $this->json(['error' => 'Potion invalide.'], Response::HTTP_BAD_REQUEST);
+            }
+
+            $potion = $potionRepository->find($potionId);
+            if (!$potion instanceof Potion) {
+                return $this->json(['error' => 'Cette potion n’existe plus.'], Response::HTTP_BAD_REQUEST);
+            }
+        }
+
         if (($state['status'] ?? null) !== 'ongoing') {
             return $this->json($state);
         }
 
         try {
-            $newState = $battleService->executePlayerAction($state, $payload['action'], $targetIndex);
+            $newState = $battleService->executePlayerAction($state, $payload['action'], $targetIndex, $potion);
         } catch (\InvalidArgumentException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         }
 
-        if ($payload['action'] === 'use_health_potion' || $payload['action'] === 'use_mana_potion') {
-            $potionType = $payload['action'] === 'use_health_potion'
-                ? PotionShopService::HEALTH_POTION
-                : PotionShopService::MANA_POTION;
-
+        if ($payload['action'] === 'use_potion' && $potion !== null) {
             try {
-                $potionShopService->consume($user, $potionType);
+                $potionShopService->consume($user, $potion);
             } catch (InsufficientPotionException $e) {
                 return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
             }
         }
 
-        $newState['inventory'] = [
-            'health' => $user->getHealthPotions(),
-            'mana' => $user->getManaPotions(),
-        ];
+        $newState['inventory'] = $potionShopService->getBattleInventory($user);
 
         if (($state['status'] ?? null) === 'ongoing' && in_array($newState['status'] ?? null, ['victory', 'defeat'], true)) {
             $newState['reward'] = $battleRewardService->complete(
