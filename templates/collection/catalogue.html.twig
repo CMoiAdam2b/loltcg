@@ -8,7 +8,7 @@
             <div>
                 <h1>Catalogue de Runeterra</h1>
                 <p class="collection-subtitle">
-                    Toutes les cartes existantes ({{ cards|length }} affichée(s) sur {{ totalAllCards }})
+                    {{ matchingCardsCount }} carte(s) correspondant aux filtres ({{ cards|length }} affichée(s), {{ totalAllCards }} au total)
                 </p>
             </div>
 
@@ -74,8 +74,13 @@
                     {% set isLocked = app.user and qty == 0 %}
 
                     <article
-                        class="tcg-grid-card {{ isLocked ? 'tcg-grid-card--locked' : '' }}"
+                        class="tcg-grid-card {{ isLocked ? 'tcg-grid-card--locked' : '' }} {{ card.rarity.ordre >= 3 ? 'tcg-grid-card--holographic' : '' }}"
                         style="--rarity-color: {{ card.rarity.couleurHex }};"
+                        tabindex="0"
+                        role="button"
+                        aria-haspopup="dialog"
+                        data-card-preview
+                        aria-label="Agrandir {{ card.nom }}, rareté {{ card.rarity.nom }}"
                     >
                         {% if app.user %}
                             {% if qty > 0 %}
@@ -103,6 +108,20 @@
                     </article>
                 {% endfor %}
             </div>
+        {% endif %}
+
+        {% include 'collection/_card_preview_dialog.html.twig' %}
+
+        {% if totalPages > 1 %}
+            <nav class="filter-bar" aria-label="Pagination du catalogue">
+                {% if currentPage > 1 %}
+                    <a class="filter-pill" href="{{ path('app_catalogue', {region: currentRegion, status: currentStatus, page: currentPage - 1}) }}">Précédent</a>
+                {% endif %}
+                <span class="filter-pill is-active">Page {{ currentPage }} / {{ totalPages }}</span>
+                {% if currentPage < totalPages %}
+                    <a class="filter-pill" href="{{ path('app_catalogue', {region: currentRegion, status: currentStatus, page: currentPage + 1}) }}">Suivant</a>
+                {% endif %}
+            </nav>
         {% endif %}
     </main>
 {% endblock %}

@@ -36,7 +36,7 @@
                         </div>
                         <div class="lol-profile-info">
                             <span class="lol-username">{{ app.user.username }}</span>
-                            <span class="lol-collection-sub">Ma collection</span>
+                            <span class="lol-collection-sub">Ma collection · <span data-wallet-balance>{{ app.user.pieces }} pièces</span></span>
                         </div>
                     </a>
                 {% else %}
@@ -49,6 +49,7 @@
                 <a href="{{ path('app_home') }}" class="lol-nav-link">Boosters</a>
                 <a href="{{ path('app_catalogue') }}" class="lol-nav-link">Toutes les cartes</a>
                 {% if app.user %}
+                    <a href="{{ path('app_shop') }}" class="lol-nav-link">Boutique</a>
                     <a href="{{ path('app_deck_index') }}" class="lol-nav-link" style="color: var(--lol-cyan);">Combat</a>
                 {% endif %}
                 {% if is_granted('ROLE_ADMIN') %}

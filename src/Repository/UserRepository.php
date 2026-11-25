@@ -36,14 +36,25 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
     /**
  * @return User[]
  */
-public function findOnlineUsers(): array
+public function findOnlineUsers(int $limit = 50): array
 {
     return $this->createQueryBuilder('u')
         ->andWhere('u.lastActivityAt >= :limit')
         ->setParameter('limit', new \DateTimeImmutable('-5 minutes'))
         ->orderBy('u.lastActivityAt', 'DESC')
+        ->setMaxResults($limit)
         ->getQuery()
         ->getResult();
+}
+
+public function countOnlineUsers(): int
+{
+    return (int) $this->createQueryBuilder('u')
+        ->select('COUNT(u.id)')
+        ->andWhere('u.lastActivityAt >= :limit')
+        ->setParameter('limit', new \DateTimeImmutable('-5 minutes'))
+        ->getQuery()
+        ->getSingleScalarResult();
 }
 
 //    /**

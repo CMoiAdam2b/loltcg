@@ -8,6 +8,7 @@
         id="battle-arena"
         data-action-url="{{ path('app_battle_action') }}"
         data-csrf="{{ csrf_token('battle_action') }}"
+        data-initial-state="{{ initialState|json_encode|e('html_attr') }}"
     >
 
         {# Barre d'infos supérieure #}
@@ -43,14 +44,43 @@
                 <div class="arena-controls" id="arena-controls">
                     <button type="button" id="btn-attack" class="lol-btn lol-btn--open arena-action-btn">
                         ⚔️ Attaque basique
-                        <small>+1 charge d'Ultime</small>
+                        <small>Dégâts normaux · régénère le mana</small>
                     </button>
 
-                    <button type="button" id="btn-ultimate" class="lol-btn arena-action-btn arena-action-btn--ult" disabled>
-                        🔥 Ultime (R)
-                        <small>Dégâts x1.6 (2 charges)</small>
+                    <div class="arena-skill-row">
+                        <button type="button" id="btn-skill" class="lol-btn arena-action-btn" disabled>
+                            <span id="btn-skill-name">Compétence (Q)</span>
+                            <small id="btn-skill-detail"></small>
+                        </button>
+                        <button type="button" id="btn-skill-info" class="arena-info-button" aria-label="Afficher la description de la compétence Q">i</button>
+                    </div>
+
+                    <div class="arena-skill-row">
+                        <button type="button" id="btn-ultimate" class="lol-btn arena-action-btn arena-action-btn--ult" disabled>
+                            <span id="btn-ultimate-name">Ultime (R)</span>
+                            <small id="btn-ultimate-detail"></small>
+                        </button>
+                        <button type="button" id="btn-ultimate-info" class="arena-info-button" aria-label="Afficher la description de l’ultime R">i</button>
+                    </div>
+
+                    <button type="button" id="btn-health-potion" class="lol-btn arena-action-btn">
+                        🧪 Potion de vie
+                        <small id="btn-health-potion-count"></small>
+                    </button>
+
+                    <button type="button" id="btn-mana-potion" class="lol-btn arena-action-btn">
+                        ✦ Potion de mana
+                        <small id="btn-mana-potion-count"></small>
                     </button>
                 </div>
+
+                <dialog id="skill-description-dialog" class="arena-skill-dialog" aria-labelledby="skill-description-title">
+                    <form method="dialog">
+                        <button type="submit" class="arena-skill-dialog__close" aria-label="Fermer">×</button>
+                    </form>
+                    <h2 id="skill-description-title"></h2>
+                    <p id="skill-description-text"></p>
+                </dialog>
 
                 <div class="arena-log-box">
                     <div class="arena-log-title">Journal de combat</div>
@@ -102,8 +132,24 @@
         if (!root || root.dataset.initialized === 'true') return;
         root.dataset.initialized = 'true';
 
-        let state = {{ initialState|json_encode|raw }};
+        let state = JSON.parse(root.dataset.initialState);
         let isBusy = false;
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        })[char]);
+        const safeImageUrl = (value) => {
+            try {
+                const url = new URL(value, window.location.origin);
+                return ['http:', 'https:'].includes(url.protocol) ? escapeHtml(url.href) : '';
+            } catch {
+                return '';
+            }
+        };
+        const safeColor = (value) => /^#[0-9a-f]{6}$/i.test(value) ? value : '#9CA3AF';
 
         const actionUrl = root.dataset.actionUrl;
         const csrfToken = root.dataset.csrf;
@@ -121,7 +167,15 @@
         const logListEl = document.getElementById('arena-log-list');
 
         const btnAttack = document.getElementById('btn-attack');
+        const btnSkill = document.getElementById('btn-skill');
         const btnUlt = document.getElementById('btn-ultimate');
+        const btnSkillInfo = document.getElementById('btn-skill-info');
+        const btnUltInfo = document.getElementById('btn-ultimate-info');
+        const btnHealthPotion = document.getElementById('btn-health-potion');
+        const btnManaPotion = document.getElementById('btn-mana-potion');
+        const skillDescriptionDialog = document.getElementById('skill-description-dialog');
+        const skillDescriptionTitle = document.getElementById('skill-description-title');
+        const skillDescriptionText = document.getElementById('skill-description-text');
 
         const endOverlay = document.getElementById('arena-end-overlay');
         const endTitle = document.getElementById('arena-end-title');
@@ -130,17 +184,16 @@
         const renderActiveCard = (fighter, sideLabel) => {
             const hpPct = Math.max(0, Math.round((fighter.hp / fighter.maxHp) * 100));
             const hpColor = hpPct > 50 ? '#10B981' : (hpPct > 25 ? '#F59E0B' : '#EF4444');
-            const pip1 = fighter.ultCharge >= 1 ? 'is-charged' : '';
-            const pip2 = fighter.ultCharge >= 2 ? 'is-charged' : '';
+            const manaPct = Math.max(0, Math.round((fighter.mana / fighter.maxMana) * 100));
 
             return `
-                <div class="fighter-card ${!fighter.alive ? 'is-ko' : ''}" style="--rarity-color: ${fighter.rarityColor};">
+                <div class="fighter-card ${!fighter.alive ? 'is-ko' : ''}" style="--rarity-color: ${safeColor(fighter.rarityColor)};">
                     <span class="fighter-card__side">${sideLabel}</span>
-                    <span class="tcg-grid-card__region" style="--region-color: ${fighter.regionColor};">${fighter.region}</span>
-                    <img src="${fighter.image}" alt="${fighter.nom}">
+                    <span class="tcg-grid-card__region" style="--region-color: ${safeColor(fighter.regionColor)};">${escapeHtml(fighter.region)}</span>
+                    <img src="${safeImageUrl(fighter.image)}" alt="${escapeHtml(fighter.nom)}">
                     <div class="fighter-card__hud">
-                        <span class="tcg-card__rarity">${fighter.rarity}</span>
-                        <div class="fighter-card__name">${fighter.nom}</div>
+                        <span class="tcg-card__rarity">${escapeHtml(fighter.rarity)}</span>
+                        <div class="fighter-card__name">${escapeHtml(fighter.nom)}</div>
 
                         <div class="fighter-hp-row">
                             <span>PV</span>
@@ -150,13 +203,17 @@
                             <div class="fighter-hp-fill" style="width: ${hpPct}%; background: ${hpColor};"></div>
                         </div>
 
+                        <div class="fighter-mana-row">
+                            <span>MANA</span>
+                            <strong>${fighter.mana} / ${fighter.maxMana}</strong>
+                        </div>
+                        <div class="fighter-mana-track">
+                            <div class="fighter-mana-fill" style="width: ${manaPct}%;"></div>
+                        </div>
+
                         <div class="fighter-bottom-row">
                             <span class="fighter-atk-pill">⚔️ ${fighter.atk} ATK</span>
-                            <div class="fighter-ult-pips" title="Charges d'Ultime">
-                                <span>R</span>
-                                <i class="ult-pip ${pip1}"></i>
-                                <i class="ult-pip ${pip2}"></i>
-                            </div>
+                            <span>${escapeHtml(fighter.manaResource)}</span>
                         </div>
                     </div>
                 </div>
@@ -174,12 +231,12 @@
                 if (el.tagName === 'BUTTON') el.type = 'button';
 
                 el.className = `bench-card ${!fighter.alive ? 'is-ko' : ''} ${clickable && fighter.alive ? 'is-clickable' : ''}`;
-                el.style.setProperty('--rarity-color', fighter.rarityColor);
+                el.style.setProperty('--rarity-color', safeColor(fighter.rarityColor));
                 el.innerHTML = `
-                    <img src="${fighter.image}" alt="${fighter.nom}">
+                    <img src="${safeImageUrl(fighter.image)}" alt="${escapeHtml(fighter.nom)}">
                     <div class="bench-card__info">
-                        <strong>${fighter.nom}</strong>
-                        <small>${fighter.alive ? `${fighter.hp}/${fighter.maxHp} PV · ${fighter.atk} ATK` : 'K.O.'}</small>
+                        <strong>${escapeHtml(fighter.nom)}</strong>
+                        <small>${fighter.alive ? `${fighter.hp}/${fighter.maxHp} PV · ${fighter.mana}/${fighter.maxMana} mana` : 'K.O.'}</small>
                         <div class="bench-hp-track">
                             <div class="bench-hp-fill" style="width: ${hpPct}%;"></div>
                         </div>
@@ -234,9 +291,21 @@
 
             // Boutons d'action
             const canPlay = state.status === 'ongoing' && !isBusy;
+            const inventory = state.inventory || { health: 0, mana: 0 };
             btnAttack.disabled = !canPlay;
-            btnUlt.disabled = !canPlay || activePlayer.ultCharge < 2;
-            btnUlt.classList.toggle('is-ready', activePlayer.ultCharge >= 2 && canPlay);
+            btnSkill.disabled = !canPlay || activePlayer.mana < activePlayer.basicSkill.cost;
+            btnUlt.disabled = !canPlay || activePlayer.mana < activePlayer.ultimate.cost;
+            btnUlt.classList.toggle('is-ready', activePlayer.mana >= activePlayer.ultimate.cost && canPlay);
+            btnHealthPotion.disabled = !canPlay || inventory.health < 1 || activePlayer.hp >= activePlayer.maxHp;
+            btnManaPotion.disabled = !canPlay || inventory.mana < 1 || activePlayer.mana >= activePlayer.maxMana;
+            document.getElementById('btn-skill-name').textContent = `🌀 ${activePlayer.basicSkill.name} (Q)`;
+            document.getElementById('btn-skill-detail').textContent = `${activePlayer.basicSkill.cost} mana · dégâts x1,5`;
+            btnSkillInfo.setAttribute('aria-label', `Afficher la description de ${activePlayer.basicSkill.name}`);
+            document.getElementById('btn-ultimate-name').textContent = `🔥 ${activePlayer.ultimate.name} (R)`;
+            document.getElementById('btn-ultimate-detail').textContent = `${activePlayer.ultimate.cost} mana · dégâts x2`;
+            btnUltInfo.setAttribute('aria-label', `Afficher la description de ${activePlayer.ultimate.name}`);
+            document.getElementById('btn-health-potion-count').textContent = `Stock : ${inventory.health} · restaure 30 % des PV max`;
+            document.getElementById('btn-mana-potion-count').textContent = `Stock : ${inventory.mana} · restaure 30 % du mana max`;
 
             // Journal de combat
             logListEl.innerHTML = '';
@@ -253,18 +322,28 @@
                 endTitle.textContent = isWin ? '🏆 VICTOIRE !' : '☠️ DÉFAITE';
                 endTitle.style.color = isWin ? 'var(--lol-cyan)' : 'var(--lol-danger)';
                 endSubtitle.textContent = isWin
-                    ? `Tu as vaincu ${state.bot.name} en ${state.turn} tours !`
+                    ? `Tu as vaincu ${state.bot.name} en ${state.turn} tours ! Tu gagnes ${state.reward ?? 0} pièces.`
                     : `${state.bot.name} l'a emporté au tour ${state.turn}. Ajuste ton deck et prends ta revanche !`;
             } else {
                 endOverlay.hidden = true;
             }
         };
 
+        const showSkillDescription = (fighter, skillKey) => {
+            const skill = fighter[skillKey];
+            skillDescriptionTitle.textContent = skill.name;
+            skillDescriptionText.textContent = skill.description || 'Aucune description disponible.';
+            skillDescriptionDialog.showModal();
+        };
+
         const sendAction = async (action, targetIndex = null) => {
             if (isBusy || state.status !== 'ongoing') return;
             isBusy = true;
             btnAttack.disabled = true;
+            btnSkill.disabled = true;
             btnUlt.disabled = true;
+            btnHealthPotion.disabled = true;
+            btnManaPotion.disabled = true;
 
             try {
                 const res = await fetch(actionUrl, {
@@ -287,6 +366,10 @@
 
                 state = data;
                 isBusy = false;
+                const wallet = document.querySelector('[data-wallet-balance]');
+                if (wallet && Number.isInteger(state.playerPieces)) {
+                    wallet.textContent = `${state.playerPieces} pièces`;
+                }
                 render();
 
                 // Lance les animations de dégâts renvoyées par le serveur
@@ -305,7 +388,18 @@
         };
 
         btnAttack.addEventListener('click', () => sendAction('attack'));
+        btnSkill.addEventListener('click', () => sendAction('skill'));
         btnUlt.addEventListener('click', () => sendAction('ultimate'));
+        btnSkillInfo.addEventListener('click', () => showSkillDescription(
+            state.player.team[state.player.activeIndex],
+            'basicSkill',
+        ));
+        btnUltInfo.addEventListener('click', () => showSkillDescription(
+            state.player.team[state.player.activeIndex],
+            'ultimate',
+        ));
+        btnHealthPotion.addEventListener('click', () => sendAction('use_health_potion'));
+        btnManaPotion.addEventListener('click', () => sendAction('use_mana_potion'));
 
         render();
     };

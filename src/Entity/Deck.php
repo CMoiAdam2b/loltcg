@@ -17,6 +17,8 @@ class Deck
     private ?int $id = null;
 
     #[ORM\Column(length: 100)]
+    #[Assert\NotBlank]
+    #[Assert\Length(min: 2, max: 100)]
     private ?string $nom = null;
 
     #[ORM\ManyToOne(inversedBy: 'decks')]

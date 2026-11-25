@@ -11,6 +11,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class UserCrudController extends AbstractCrudController
@@ -29,6 +30,9 @@ class UserCrudController extends AbstractCrudController
     yield IdField::new('id')->hideOnForm();
     yield TextField::new('username', 'Pseudo');
     yield EmailField::new('email');
+    yield IntegerField::new('pieces', 'Pièces');
+    yield IntegerField::new('healthPotions', 'Potions de vie');
+    yield IntegerField::new('manaPotions', 'Potions de mana');
     yield BooleanField::new('online', 'En ligne')->renderAsSwitch(false)->hideOnForm();
     yield DateTimeField::new('lastActivityAt', 'Dernière activité')->hideOnForm();
     yield ChoiceField::new('roles', 'Rôles')

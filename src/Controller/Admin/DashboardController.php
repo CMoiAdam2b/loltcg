@@ -27,6 +27,7 @@ class DashboardController extends AbstractDashboardController
     {
         return $this->render('admin/dashboard.html.twig', [
             'onlineUsers' => $this->userRepository->findOnlineUsers(),
+            'onlineUserCount' => $this->userRepository->countOnlineUsers(),
             'totalUsers' => $this->userRepository->count([]),
             'totalBoosters' => $this->boosterRepository->count([]),
             'totalBotDecks' => $this->botDeckRepository->count([]),

@@ -10,6 +10,10 @@ use App\Repository\CardRepository;
 
 class BattleService
 {
+    private const MANA_REGEN_RATE = 0.10;
+    private const MANA_ON_KILL = 20;
+    private const POTION_RESTORE_RATE = 0.30;
+
     public function __construct(
         private CardRepository $cardRepository,
     ) {}
@@ -23,9 +27,9 @@ class BattleService
     { 
     
         $playerCards = $playerDeck->getCards()->toArray();
-    if (count($playerCards) !== 4) {
-        throw new \RuntimeException('Ton deck doit contenir exactement 4 champions.');
-    }
+        if (count($playerCards) !== 4) {
+            throw new \InvalidArgumentException('Ton deck doit contenir exactement 4 champions.');
+        }
 
     if ($botDeck !== null && count($botDeck->getCards()) === 4) {
         $botCards = $botDeck->getCards()->toArray();
@@ -94,107 +98,270 @@ class BattleService
         }
 
         $events = [];
-        $pIdx =$state['player']['activeIndex'];
-        $bIdx =$state['bot']['activeIndex'];
-        $pFighter = &$state['player']['team'][$pIdx];$bFighter = &$state['bot']['team'][$bIdx];
-
-        if (!$pFighter['alive']) {
+        $playerIndex = $state['player']['activeIndex'];
+        $botIndex = $state['bot']['activeIndex'];
+        if (
+            !isset($state['player']['team'][$playerIndex], $state['bot']['team'][$botIndex])
+            || !$state['player']['team'][$playerIndex]['alive']
+        ) {
             return $state;
         }
 
-        // ===== 1. TOUR DU JOUEUR =====
         if ($action === 'switch') {
             if (
                 $targetIndex === null
                 || !isset($state['player']['team'][$targetIndex])
-                || $targetIndex ===$pIdx
+                || $targetIndex === $playerIndex
                 || !$state['player']['team'][$targetIndex]['alive']
             ) {
                 throw new \InvalidArgumentException('Changement de champion impossible.');
             }
 
-            $oldName =$pFighter['nom'];
-            $state['player']['activeIndex'] =$targetIndex;
-            $pIdx =$targetIndex;
-            $pFighter = &$state['player']['team'][$pIdx];
+            $oldName = $state['player']['team'][$playerIndex]['nom'];
+            $state['player']['activeIndex'] = $targetIndex;
+            $playerIndex = $targetIndex;
+            $this->pushLog($state, sprintf(
+                '🔄 [Tour %d] Tu remplaces %s par %s.',
+                $state['turn'],
+                $oldName,
+                $state['player']['team'][$playerIndex]['nom'],
+            ));
+            $events[] = ['type' => 'player_switch', 'champion' => $state['player']['team'][$playerIndex]['nom']];
+            $state['lastEvents'] = $events;
 
-            $this->pushLog($state, sprintf('🔄 [Tour %d] Tu remplaces %s par %s.', $state['turn'], $oldName,$pFighter['nom']));
-            $events[] = ['type' => 'player_switch', 'champion' =>$pFighter['nom']];
-        } elseif ($action === 'ultimate') {
-            if ($pFighter['ultCharge'] < 2) {
-                throw new \InvalidArgumentException('Ton Ultime n\'est pas encore chargé (2 charges requises).');
-            }
-
-            [$dmg, $isCrit] =$this->rollDamage((int) round($pFighter['atk'] * 1.6));$pFighter['ultCharge'] = 0;
-            $bFighter['hp'] = max(0, $bFighter['hp'] -$dmg);
-
-            $critTxt =$isCrit ? ' (CRITIQUE !)' : '';
-            $this->pushLog($state, sprintf('🔥 [Tour %d] %s lance son ULTIME sur %s : -%d PV%s !', $state['turn'],$pFighter['nom'], $bFighter['nom'],$dmg, $critTxt));$events[] = ['type' => 'bot_hit', 'damage' => $dmg, 'isUlt' => true, 'isCrit' =>$isCrit];
-        } elseif ($action === 'attack') {
-            [$dmg, $isCrit] =$this->rollDamage($pFighter['atk']);$pFighter['ultCharge'] = min(2, $pFighter['ultCharge'] + 1);$bFighter['hp'] = max(0, $bFighter['hp'] -$dmg);
-
-            $critTxt =$isCrit ? ' (CRITIQUE !)' : '';
-            $this->pushLog($state, sprintf('⚔️ [Tour %d] %s attaque %s : -%d PV%s.', $state['turn'],$pFighter['nom'], $bFighter['nom'],$dmg, $critTxt));$events[] = ['type' => 'bot_hit', 'damage' => $dmg, 'isUlt' => false, 'isCrit' =>$isCrit];
+            return $state;
+        } elseif ($action === 'use_health_potion' || $action === 'use_mana_potion') {
+            $restored = $this->usePotion($state['player']['team'][$playerIndex], $action);
+            $fighter = $state['player']['team'][$playerIndex];
+            $this->pushLog($state, sprintf(
+                '🧪 %s utilise une potion et récupère %d %s.',
+                $fighter['nom'],
+                $restored,
+                $action === 'use_health_potion' ? 'PV' : 'mana',
+            ));
+            $events[] = [
+                'type' => 'player_potion',
+                'resource' => $action === 'use_health_potion' ? 'health' : 'mana',
+                'amount' => $restored,
+            ];
+        } elseif (in_array($action, ['attack', 'skill', 'ultimate'], true)) {
+            $this->applyPlayerAttack($state, $action, $events, $playerIndex, $botIndex);
         } else {
             throw new \InvalidArgumentException('Action inconnue.');
         }
 
-        // Vérifie si le champion adverse est K.O.
-        if ($bFighter['hp'] <= 0) {$bFighter['alive'] = false;
-            $this->pushLog($state, sprintf('💀 %s (adversaire) est K.O. !', $bFighter['nom']));
+        if (!$state['bot']['team'][$botIndex]['alive']) {
+            $manaRecovered = $this->awardManaForKill($state['player']['team'][$playerIndex]);
+            $this->pushLog($state, sprintf(
+                '💀 %s (adversaire) est K.O. ! %s récupère %d mana.',
+                $state['bot']['team'][$botIndex]['nom'],
+                $state['player']['team'][$playerIndex]['nom'],
+                $manaRecovered,
+            ));
 
             $nextBot = $this->findNextAliveIndex($state['bot']['team']);
-            if ($nextBot === null) {$state['status'] = 'victory';
+            if ($nextBot === null) {
+                $state['status'] = 'victory';
                 $this->pushLog($state, '🏆 VICTOIRE ! Tu as éliminé toute l\'équipe adverse !');
-                $state['lastEvents'] =$events;
+                $state['lastEvents'] = $events;
+
                 return $state;
             }
 
-            $state['bot']['activeIndex'] =$nextBot;
-            $bIdx =$nextBot;
-            $bFighter = &$state['bot']['team'][$bIdx];
-            $this->pushLog($state, sprintf('➡️ L\'adversaire envoie %s dans l\'arène.', $bFighter['nom']));
+            $state['bot']['activeIndex'] = $nextBot;
+            $this->pushLog($state, sprintf('➡️ L\'adversaire envoie %s dans l\'arène.', $state['bot']['team'][$nextBot]['nom']));
+            $this->finishTurn($state);
+            $state['lastEvents'] = $events;
 
-            // Si le bot vient de perdre son champion actif, il entre en jeu mais n'attaque pas sur le même tour
-            $state['turn']++;
-            $state['lastEvents'] =$events;
             return $state;
         }
 
-        // ===== 2. RIPOSTE DU BOT IA =====
-        $useUlt =$bFighter['ultCharge'] >= 2;
-        if ($useUlt) {
-            [$botDmg, $botCrit] =$this->rollDamage((int) round($bFighter['atk'] * 1.6));$bFighter['ultCharge'] = 0;
-            $pFighter['hp'] = max(0, $pFighter['hp'] -$botDmg);
-
-            $critTxt =$botCrit ? ' (CRITIQUE !)' : '';
-            $this->pushLog($state, sprintf('💥 [Bot] %s déclenche son ULTIME sur %s : -%d PV%s !', $bFighter['nom'], $pFighter['nom'],$botDmg, $critTxt));$events[] = ['type' => 'player_hit', 'damage' => $botDmg, 'isUlt' => true, 'isCrit' =>$botCrit];
-        } else {
-            [$botDmg, $botCrit] =$this->rollDamage($bFighter['atk']);$bFighter['ultCharge'] = min(2, $bFighter['ultCharge'] + 1);$pFighter['hp'] = max(0, $pFighter['hp'] -$botDmg);
-
-            $critTxt =$botCrit ? ' (CRITIQUE !)' : '';
-            $this->pushLog($state, sprintf('🛡️ [Bot] %s attaque %s : -%d PV%s.', $bFighter['nom'], $pFighter['nom'],$botDmg, $critTxt));$events[] = ['type' => 'player_hit', 'damage' => $botDmg, 'isUlt' => false, 'isCrit' =>$botCrit];
-        }
-
-        // Vérifie si le champion du joueur est K.O.
-        if ($pFighter['hp'] <= 0) {$pFighter['alive'] = false;
-            $this->pushLog($state, sprintf('💀 Ton champion %s est K.O. !', $pFighter['nom']));
+        $botAction = $this->chooseBotAction($state['bot']['team'][$botIndex]);
+        $this->applyBotAttack($state, $botAction, $events, $playerIndex, $botIndex);
+        if ($state['player']['team'][$playerIndex]['hp'] <= 0) {
+            $state['player']['team'][$playerIndex]['alive'] = false;
+            $manaRecovered = $this->awardManaForKill($state['bot']['team'][$botIndex]);
+            $this->pushLog($state, sprintf(
+                '💀 Ton champion %s est K.O. ! %s récupère %d mana.',
+                $state['player']['team'][$playerIndex]['nom'],
+                $state['bot']['team'][$botIndex]['nom'],
+                $manaRecovered,
+            ));
 
             $nextPlayer = $this->findNextAliveIndex($state['player']['team']);
-            if ($nextPlayer === null) {$state['status'] = 'defeat';
+            if ($nextPlayer === null) {
+                $state['status'] = 'defeat';
                 $this->pushLog($state, '☠️ DÉFAITE... Tous tes champions sont tombés au combat.');
-                $state['lastEvents'] =$events;
+                $state['lastEvents'] = $events;
+
                 return $state;
             }
 
-            $state['player']['activeIndex'] =$nextPlayer;
+            $state['player']['activeIndex'] = $nextPlayer;
             $this->pushLog($state, sprintf('➡️ %s prend la relève sur le terrain !', $state['player']['team'][$nextPlayer]['nom']));
         }
 
-        $state['turn']++;
-        $state['lastEvents'] =$events;
+        $this->finishTurn($state);
+        $state['lastEvents'] = $events;
 
         return $state;
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     * @param array<int, array<string, mixed>> $events
+     */
+    private function applyPlayerAttack(array &$state, string $action, array &$events, int $playerIndex, int $botIndex): void
+    {
+        $player = &$state['player']['team'][$playerIndex];
+        $bot = &$state['bot']['team'][$botIndex];
+
+        if ($action === 'attack') {
+            [$damage, $isCrit] = $this->rollDamage($player['atk']);
+            $label = 'attaque';
+            $isUltimate = false;
+        } else {
+            $skillKey = $action === 'skill' ? 'basicSkill' : 'ultimate';
+            $skill = $player[$skillKey];
+            if ($player['mana'] < $skill['cost']) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Mana insuffisant : %s coûte %d mana.',
+                    $skill['name'],
+                    $skill['cost'],
+                ));
+            }
+
+            $player['mana'] -= $skill['cost'];
+            $multiplier = $action === 'skill' ? 1.5 : 2.0;
+            [$damage, $isCrit] = $this->rollDamage((int) round($player['atk'] * $multiplier));
+            $label = sprintf('utilise %s', $skill['name']);
+            $isUltimate = $action === 'ultimate';
+        }
+
+        $bot['hp'] = max(0, $bot['hp'] - $damage);
+        $this->pushLog($state, sprintf(
+            '⚔️ [Tour %d] %s %s sur %s : -%d PV%s.',
+            $state['turn'],
+            $player['nom'],
+            $label,
+            $bot['nom'],
+            $damage,
+            $isCrit ? ' (CRITIQUE !)' : '',
+        ));
+        $events[] = ['type' => 'bot_hit', 'damage' => $damage, 'isUlt' => $isUltimate, 'isCrit' => $isCrit];
+
+        if ($bot['hp'] === 0) {
+            $bot['alive'] = false;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     * @param array<int, array<string, mixed>> $events
+     */
+    private function applyBotAttack(array &$state, string $action, array &$events, int $playerIndex, int $botIndex): void
+    {
+        $bot = &$state['bot']['team'][$botIndex];
+        $player = &$state['player']['team'][$playerIndex];
+
+        if ($action === 'attack') {
+            [$damage, $isCrit] = $this->rollDamage($bot['atk']);
+            $label = 'attaque';
+            $isUltimate = false;
+        } else {
+            $skillKey = $action === 'skill' ? 'basicSkill' : 'ultimate';
+            $skill = $bot[$skillKey];
+            $bot['mana'] -= $skill['cost'];
+            $multiplier = $action === 'skill' ? 1.5 : 2.0;
+            [$damage, $isCrit] = $this->rollDamage((int) round($bot['atk'] * $multiplier));
+            $label = sprintf('utilise %s', $skill['name']);
+            $isUltimate = $action === 'ultimate';
+        }
+
+        $player['hp'] = max(0, $player['hp'] - $damage);
+        $this->pushLog($state, sprintf(
+            '🛡️ [Bot] %s %s sur %s : -%d PV%s.',
+            $bot['nom'],
+            $label,
+            $player['nom'],
+            $damage,
+            $isCrit ? ' (CRITIQUE !)' : '',
+        ));
+        $events[] = ['type' => 'player_hit', 'damage' => $damage, 'isUlt' => $isUltimate, 'isCrit' => $isCrit];
+    }
+
+    /**
+     * @param array<string, mixed> $fighter
+     */
+    private function chooseBotAction(array $fighter): string
+    {
+        if ($fighter['mana'] >= $fighter['ultimate']['cost'] && random_int(1, 100) <= 25) {
+            return 'ultimate';
+        }
+
+        if ($fighter['mana'] >= $fighter['basicSkill']['cost'] && random_int(1, 100) <= 45) {
+            return 'skill';
+        }
+
+        return 'attack';
+    }
+
+    /**
+     * @param array<string, mixed> $fighter
+     */
+    private function usePotion(array &$fighter, string $action): int
+    {
+        if ($action === 'use_health_potion') {
+            $missingHealth = $fighter['maxHp'] - $fighter['hp'];
+            if ($missingHealth < 1) {
+                throw new \InvalidArgumentException('Les PV de ce champion sont déjà au maximum.');
+            }
+
+            $restored = min($missingHealth, max(1, (int) ceil($fighter['maxHp'] * self::POTION_RESTORE_RATE)));
+            $fighter['hp'] += $restored;
+
+            return $restored;
+        }
+
+        if ($fighter['mana'] >= $fighter['maxMana']) {
+            throw new \InvalidArgumentException('Le mana de ce champion est déjà au maximum.');
+        }
+
+        $previousMana = $fighter['mana'];
+        $fighter['mana'] = min(
+            $fighter['maxMana'],
+            $fighter['mana'] + max(1, (int) ceil($fighter['maxMana'] * self::POTION_RESTORE_RATE)),
+        );
+
+        return $fighter['mana'] - $previousMana;
+    }
+
+    /**
+     * @param array<string, mixed> $fighter
+     */
+    private function awardManaForKill(array &$fighter): int
+    {
+        $previousMana = $fighter['mana'];
+        $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + self::MANA_ON_KILL);
+
+        return $fighter['mana'] - $previousMana;
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     */
+    private function finishTurn(array &$state): void
+    {
+        foreach (['player', 'bot'] as $side) {
+            $index = $state[$side]['activeIndex'];
+            $fighter = &$state[$side]['team'][$index];
+            if ($fighter['alive']) {
+                $regeneration = max(1, (int) ceil($fighter['maxMana'] * self::MANA_REGEN_RATE));
+                $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + $regeneration);
+            }
+        }
+
+        $state['turn']++;
     }
 
     /**
@@ -223,6 +390,7 @@ class BattleService
         foreach ($cards as$card) {
             $baseAtk =$card->getAttaque() ?? 50;
             $maxHp = ($card->getPv() ?? 100) * 3;
+            $maxMana = $card->getMana() > 0 ? $card->getMana() : 100;
 
             $team[] = [
                 'id' => $card->getId(),
@@ -237,7 +405,19 @@ class BattleService
                 'atk' => (int) round($baseAtk * $atkMultiplier),
                 'maxHp' => $maxHp,
                 'hp' => $maxHp,
-                'ultCharge' => 0,
+                'maxMana' => $maxMana,
+                'mana' => $maxMana,
+                'manaResource' => $card->getManaResource(),
+                'basicSkill' => [
+                    'name' => $card->getBasicSkillName(),
+                    'description' => $card->getBasicSkillDescription(),
+                    'cost' => $card->getBasicSkillCost(),
+                ],
+                'ultimate' => [
+                    'name' => $card->getUltimateName(),
+                    'description' => $card->getUltimateDescription(),
+                    'cost' => $card->getUltimateCost(),
+                ],
                 'alive' => true,
             ];
         }

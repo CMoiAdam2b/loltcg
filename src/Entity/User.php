@@ -47,6 +47,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $avatar = null;
 
+    #[ORM\Column(options: ['default' => 200])]
+    #[Assert\PositiveOrZero]
+    private int $pieces = 200;
+
+    #[ORM\Column(options: ['default' => 0])]
+    #[Assert\PositiveOrZero]
+    private int $healthPotions = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    #[Assert\PositiveOrZero]
+    private int $manaPotions = 0;
+
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;
 
@@ -167,6 +179,42 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setAvatar(?string $avatar): static
     {
         $this->avatar = $avatar;
+
+        return $this;
+    }
+
+    public function getPieces(): int
+    {
+        return $this->pieces;
+    }
+
+    public function setPieces(int $pieces): static
+    {
+        $this->pieces = $pieces;
+
+        return $this;
+    }
+
+    public function getHealthPotions(): int
+    {
+        return $this->healthPotions;
+    }
+
+    public function setHealthPotions(int $healthPotions): static
+    {
+        $this->healthPotions = $healthPotions;
+
+        return $this;
+    }
+
+    public function getManaPotions(): int
+    {
+        return $this->manaPotions;
+    }
+
+    public function setManaPotions(int $manaPotions): static
+    {
+        $this->manaPotions = $manaPotions;
 
         return $this;
     }

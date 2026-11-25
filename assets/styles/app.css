@@ -1241,6 +1241,126 @@ h3,
     filter: grayscale(70%) brightness(0.58);
 }
 
+.tcg-grid-card[data-card-preview] {
+    cursor: zoom-in;
+}
+
+.card-preview-dialog {
+    width: min(92vw, 460px);
+    height: min(88vh, 660px);
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 2.7rem 1rem 2.8rem;
+    border: 1px solid var(--lol-gold-border);
+    border-radius: 1rem;
+    background: rgba(1, 10, 19, 0.97);
+    color: var(--lol-gold-light);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+    overflow: visible;
+}
+
+.card-preview-dialog[open] {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+}
+
+.card-preview-dialog::backdrop {
+    background: rgba(1, 10, 19, 0.82);
+    backdrop-filter: blur(5px);
+}
+
+.card-preview-dialog__close-form {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.65rem;
+}
+
+.card-preview-dialog__close {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--lol-gold-dark);
+    border-radius: 50%;
+    background: rgba(9, 20, 40, 0.95);
+    color: var(--lol-gold-light);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.card-preview-dialog__content {
+    display: grid;
+    place-items: center;
+}
+
+.tcg-grid-card.tcg-grid-card--preview {
+    width: min(80vw, 340px);
+    height: min(68vh, 520px);
+    cursor: default;
+    touch-action: none;
+    user-select: none;
+    transform: perspective(1000px)
+        rotateX(var(--card-tilt-y, 0deg))
+        rotateY(var(--card-tilt-x, 0deg));
+    transition: transform 220ms ease-out;
+    box-shadow:
+        0 24px 48px rgba(0, 0, 0, 0.75),
+        0 0 32px color-mix(in srgb, var(--rarity-color, #9ca3af) 48%, transparent);
+}
+
+.tcg-grid-card.tcg-grid-card--preview.is-dragging {
+    cursor: grabbing;
+    transition: none;
+}
+
+.tcg-grid-card--preview .tcg-card__info {
+    z-index: 2;
+}
+
+.tcg-grid-card--holographic.tcg-grid-card--preview::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+        repeating-linear-gradient(
+            130deg,
+            transparent 0 14px,
+            color-mix(in srgb, var(--rarity-color) 24%, transparent) 15px 17px,
+            transparent 18px 34px
+        ),
+        linear-gradient(
+            115deg,
+            transparent 20%,
+            color-mix(in srgb, var(--rarity-color) 45%, transparent) 40%,
+            rgba(255, 255, 255, 0.28) 50%,
+            color-mix(in srgb, var(--rarity-color) 40%, transparent) 62%,
+            transparent 80%
+        ),
+        radial-gradient(
+            ellipse at 50% 50%,
+            rgba(255, 255, 255, 0.22),
+            transparent 60%
+        );
+    content: "";
+    mix-blend-mode: screen;
+    opacity: 0.58;
+    pointer-events: none;
+}
+
+.card-preview-dialog__hint {
+    margin: 0.8rem 0 0;
+    color: var(--lol-text-muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tcg-grid-card.tcg-grid-card--preview {
+        transition: none;
+    }
+}
+
 .collection-empty {
     text-align: center;
     padding: 4rem 1.5rem;
@@ -1744,29 +1864,6 @@ h3,
     color: var(--lol-gold);
 }
 
-.fighter-ult-pips {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--lol-cyan);
-}
-
-.ult-pip {
-    display: inline-block;
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    border: 1.5px solid var(--lol-cyan);
-    background: rgba(1, 10, 19, 0.8);
-}
-
-.ult-pip.is-charged {
-    background: var(--lol-cyan);
-    box-shadow: 0 0 10px var(--lol-cyan);
-}
-
 /* Popup de dégâts flottant */
 .damage-popup {
     position: absolute;
@@ -1928,6 +2025,81 @@ h3,
     text-transform: none;
     letter-spacing: normal;
     opacity: 0.85;
+    max-height: 2.4em;
+    overflow: hidden;
+    line-height: 1.2;
+}
+
+.arena-skill-row {
+    display: flex;
+    align-items: stretch;
+    position: relative;
+    gap: 0.45rem;
+}
+
+.arena-skill-row .arena-action-btn {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    padding-right: 2.5rem;
+}
+
+.arena-info-button {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    z-index: 1;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--lol-gold-dark);
+    border-radius: 50%;
+    background: rgba(9, 20, 40, 0.95);
+    color: var(--lol-cyan);
+    font-family: Georgia, serif;
+    font-size: 0.75rem;
+    font-style: italic;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.arena-info-button:hover,
+.arena-info-button:focus-visible {
+    border-color: var(--lol-cyan);
+    box-shadow: 0 0 12px rgba(10, 200, 185, 0.4);
+}
+
+.arena-skill-dialog {
+    width: min(90vw, 540px);
+    margin: auto;
+    padding: 1.5rem;
+    border: 2px solid var(--lol-gold);
+    background: linear-gradient(180deg, #091428 0%, #010a13 100%);
+    color: var(--lol-gold-light);
+}
+
+.arena-skill-dialog::backdrop {
+    background: rgba(1, 10, 19, 0.82);
+}
+
+.arena-skill-dialog h2 {
+    margin-bottom: 0.8rem;
+    color: var(--lol-gold);
+}
+
+.arena-skill-dialog p {
+    line-height: 1.6;
+    white-space: pre-line;
+}
+
+.arena-skill-dialog__close {
+    display: block;
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: var(--lol-gold-light);
+    font-size: 1.6rem;
+    cursor: pointer;
 }
 
 .arena-action-btn:disabled {
@@ -2034,4 +2206,107 @@ h3,
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.8rem;
+}
+
+.fighter-mana-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.45rem;
+    font-size: 0.75rem;
+}
+
+.fighter-mana-track {
+    height: 6px;
+    margin-top: 0.2rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.fighter-mana-fill {
+    height: 100%;
+    background: #38bdf8;
+    transition: width 0.3s ease;
+}
+
+.potion-shop {
+    width: min(100% - 2rem, 1100px);
+    margin: 3rem auto;
+}
+
+.potion-shop__header {
+    margin-bottom: 2rem;
+    text-align: center;
+}
+
+.potion-shop__header h1 {
+    margin: 0.4rem 0 0.8rem;
+    color: var(--lol-gold-light);
+}
+
+.potion-shop__header p {
+    color: var(--lol-text-muted);
+}
+
+.potion-shop__eyebrow {
+    color: var(--lol-cyan) !important;
+    font-family: "Cinzel", Georgia, serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.potion-shop__wallet {
+    display: inline-block;
+    margin-top: 1rem;
+    color: var(--lol-gold);
+}
+
+.potion-shop__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.potion-shop__card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 2rem;
+    border: 1px solid var(--lol-gold-border);
+    background: linear-gradient(180deg, rgba(9, 20, 40, 0.96), rgba(1, 10, 19, 0.96));
+    text-align: center;
+}
+
+.potion-shop__card h2 {
+    color: var(--lol-gold-light);
+    font-size: 1.2rem;
+}
+
+.potion-shop__card p {
+    color: var(--lol-text-muted);
+    line-height: 1.5;
+}
+
+.potion-shop__card .potion-shop__stock {
+    color: var(--lol-cyan);
+}
+
+.potion-shop__icon {
+    color: #ef4444;
+    font-size: 2.4rem;
+}
+
+.potion-shop__icon--mana {
+    color: #38bdf8;
+}
+
+@media (max-width: 700px) {
+    .potion-shop__grid {
+        grid-template-columns: 1fr;
+    }
+
+    .potion-shop__card {
+        padding: 1.5rem;
+    }
 }

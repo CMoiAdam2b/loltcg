@@ -7,6 +7,9 @@ use App\Entity\User;
 use App\Repository\BotDeckRepository;
 use App\Repository\RegionRepository;
 use App\Service\BattleService;
+use App\Service\BattleRewardService;
+use App\Service\InsufficientPotionException;
+use App\Service\PotionShopService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -43,7 +46,8 @@ final class BattleController extends AbstractController
         Request $request,
         RegionRepository $regionRepository,
         BattleService $battleService,
-        BotDeckRepository $botDeckRepository
+        BotDeckRepository $botDeckRepository,
+        BattleRewardService $battleRewardService,
     ): Response {
         /** @var User $user */
         $user = $this->getUser();
@@ -66,10 +70,21 @@ final class BattleController extends AbstractController
 
         try {
             $state = $battleService->createBattleState($deck, $botRegion, $botDeck);
-        } catch (\RuntimeException $e) {
+        } catch (\InvalidArgumentException $e) {
             $this->addFlash('error', $e->getMessage());
             return $this->redirectToRoute('app_deck_index');
         }
+
+        $state['player']['userId'] = $user->getId();
+        $state['player']['pieces'] = $user->getPieces();
+        $state['inventory'] = [
+            'health' => $user->getHealthPotions(),
+            'mana' => $user->getManaPotions(),
+        ];
+        $state['battleId'] = $battleRewardService->start(
+            $user,
+            $botDeck !== null && $botDeck->getCards()->count() === 4 ? $botDeck->getDifficulte() : 'Facile',
+        );
 
         $request->getSession()->set(self::SESSION_KEY, $state);
 
@@ -79,10 +94,28 @@ final class BattleController extends AbstractController
     #[Route('/arena', name: 'app_battle_arena', methods: ['GET'])]
     public function arena(Request $request): Response
     {
+        /** @var User $user */
+        $user = $this->getUser();
         $state = $request->getSession()->get(self::SESSION_KEY);
-        if (!$state) {
+        if (
+            !is_array($state)
+            || ($state['player']['userId'] ?? null) !== $user->getId()
+            || !isset(
+                $state['player']['team'][0]['basicSkill'],
+                $state['bot']['team'][0]['ultimate'],
+                $state['inventory'],
+            )
+        ) {
+            $request->getSession()->remove(self::SESSION_KEY);
+
             return $this->redirectToRoute('app_deck_index');
         }
+
+        $state['inventory'] = [
+            'health' => $user->getHealthPotions(),
+            'mana' => $user->getManaPotions(),
+        ];
+        $request->getSession()->set(self::SESSION_KEY, $state);
 
         return $this->render('battle/arena.html.twig', [
             'initialState' => $state,
@@ -90,8 +123,16 @@ final class BattleController extends AbstractController
     }
 
     #[Route('/action', name: 'app_battle_action', methods: ['POST'])]
-    public function action(Request $request, BattleService $battleService): JsonResponse
+    public function action(
+        Request $request,
+        BattleService $battleService,
+        BattleRewardService $battleRewardService,
+        PotionShopService $potionShopService,
+    ): JsonResponse
     {
+        /** @var User $user */
+        $user = $this->getUser();
+
         if (!$this->isCsrfTokenValid('battle_action', $request->headers->get('X-CSRF-TOKEN'))) {
             return $this->json(['error' => 'Jeton de sécurité invalide.'], Response::HTTP_FORBIDDEN);
         }
@@ -99,18 +140,64 @@ final class BattleController extends AbstractController
         $session = $request->getSession();
         $state = $session->get(self::SESSION_KEY);
 
-        if (!$state) {
+        if (
+            !is_array($state)
+            || ($state['player']['userId'] ?? null) !== $user->getId()
+            || !isset(
+                $state['player']['team'][0]['basicSkill'],
+                $state['bot']['team'][0]['ultimate'],
+                $state['inventory'],
+            )
+        ) {
+            $session->remove(self::SESSION_KEY);
+
             return $this->json(['error' => 'Aucun combat en cours.'], Response::HTTP_BAD_REQUEST);
         }
 
-        $payload = json_decode($request->getContent(), true) ?? [];
-        $action = (string) ($payload['action'] ?? '');
-        $targetIndex = isset($payload['targetIndex']) ? (int) $payload['targetIndex'] : null;
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload) || !is_string($payload['action'] ?? null)) {
+            return $this->json(['error' => 'Format d’action invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $targetIndex = $payload['targetIndex'] ?? null;
+        if ($targetIndex !== null && !is_int($targetIndex)) {
+            return $this->json(['error' => 'Cible invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        if (($state['status'] ?? null) !== 'ongoing') {
+            return $this->json($state);
+        }
 
         try {
-            $newState = $battleService->executePlayerAction($state, $action, $targetIndex);
+            $newState = $battleService->executePlayerAction($state, $payload['action'], $targetIndex);
         } catch (\InvalidArgumentException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
+
+        if ($payload['action'] === 'use_health_potion' || $payload['action'] === 'use_mana_potion') {
+            $potionType = $payload['action'] === 'use_health_potion'
+                ? PotionShopService::HEALTH_POTION
+                : PotionShopService::MANA_POTION;
+
+            try {
+                $potionShopService->consume($user, $potionType);
+            } catch (InsufficientPotionException $e) {
+                return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+            }
+        }
+
+        $newState['inventory'] = [
+            'health' => $user->getHealthPotions(),
+            'mana' => $user->getManaPotions(),
+        ];
+
+        if (($state['status'] ?? null) === 'ongoing' && in_array($newState['status'] ?? null, ['victory', 'defeat'], true)) {
+            $newState['reward'] = $battleRewardService->complete(
+                (int) $state['battleId'],
+                $user,
+                $newState['status'],
+            );
+            $newState['playerPieces'] = $user->getPieces();
         }
 
         $session->set(self::SESSION_KEY, $newState);

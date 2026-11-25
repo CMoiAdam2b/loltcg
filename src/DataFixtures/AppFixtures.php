@@ -7,34 +7,31 @@ use App\Entity\Card;
 use App\Entity\Rarity;
 use App\Entity\Region;
 use App\Entity\User;
+use App\Service\RiotChampionDataService;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class AppFixtures extends Fixture
 {
     public function __construct(
         private UserPasswordHasherInterface $passwordHasher,
-        private HttpClientInterface $httpClient,
+        private RiotChampionDataService $riotChampionDataService,
+        #[Autowire('%app.fixtures.admin_password%')]
+        private string $adminPassword,
     ) {}
 
     public function load(ObjectManager $manager): void
     {
-        // 1. COMPTES DE TEST (Admin + Joueur)
-        $admin = new User();
-        $admin->setEmail('admin@runeterra.gg')
-            ->setUsername('AdminRuneterra')
-            ->setRoles(['ROLE_ADMIN'])
-            ->setPassword($this->passwordHasher->hashPassword($admin, 'admin123'));
-        $manager->persist($admin);
-
-        $player = new User();
-        $player->setEmail('joueur@runeterra.gg')
-            ->setUsername('Invocateur')
-            ->setRoles(['ROLE_USER'])
-            ->setPassword($this->passwordHasher->hashPassword($player, 'joueur123'));
-        $manager->persist($player);
+        if ($this->adminPassword !== '') {
+            $admin = new User();
+            $admin->setEmail('admin@runeterra.gg')
+                ->setUsername('AdminRuneterra')
+                ->setRoles(['ROLE_ADMIN'])
+                ->setPassword($this->passwordHasher->hashPassword($admin, $this->adminPassword));
+            $manager->persist($admin);
+        }
 
         // 2. LES 5 RARETÉS (somme des taux = 100 %)
         $raritiesData = [
@@ -96,20 +93,13 @@ class AppFixtures extends Fixture
         }
 
         // 4. RÉCUPÉRATION EN DIRECT DE TOUS LES CHAMPIONS SUR DATA DRAGON (FR)
-        $versions = $this->httpClient
-            ->request('GET', 'https://ddragon.leagueoflegends.com/api/versions.json')
-            ->toArray();
-        $latestVersion = $versions[0];
-
-        $championsPayload = $this->httpClient
-            ->request('GET', sprintf('https://ddragon.leagueoflegends.com/cdn/%s/data/fr_FR/champion.json', $latestVersion))
-            ->toArray();
+        $championsPayload = $this->riotChampionDataService->fetchChampions();
 
         $regionMap = $this->getChampionRegionMap();
 
         // On regroupe d'abord les champions par région
         $groupedByRegion = [];
-        foreach ($championsPayload['data'] as $champId => $champData) {
+        foreach ($championsPayload as $champId => $champData) {
             $regionSlug = $regionMap[$champId] ?? 'runeterra';
             $groupedByRegion[$regionSlug][] = $champData;
         }
@@ -148,6 +138,7 @@ class AppFixtures extends Fixture
                     ->setPv($pv)
                     ->setRegion($regions[$regionSlug])
                     ->setRarity($rarity);
+                $this->riotChampionDataService->applyToCard($card, $champ);
 
                 $manager->persist($card);
             }

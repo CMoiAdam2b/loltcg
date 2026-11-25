@@ -18,12 +18,15 @@ class BotDeck
     private ?int $id = null;
 
     #[ORM\Column(length: 100)]
+    #[Assert\NotBlank]
+    #[Assert\Length(max: 100)]
     private ?string $nom = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $description = null;
 
     #[ORM\Column(length: 30)]
+    #[Assert\Choice(choices: ['Facile', 'Normal', 'Boss'])]
     private ?string $difficulte = null;
 
     #[ORM\Column]

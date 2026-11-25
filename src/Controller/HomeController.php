@@ -6,6 +6,8 @@ use App\Entity\Booster;
 use App\Entity\User;
 use App\Repository\BoosterRepository;
 use App\Service\BoosterOpenerService;
+use App\Service\BoosterUnavailableException;
+use App\Service\InsufficientPiecesException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,6 +23,7 @@ final class HomeController extends AbstractController
 
         return $this->render('home/index.html.twig', [
             'boosters' => $boosters,
+            'boosterCost' => BoosterOpenerService::COST_IN_PIECES,
         ]);
     }
 
@@ -45,13 +48,19 @@ final class HomeController extends AbstractController
 
         try {
             $cards = $openerService->open($user, $booster);
-        } catch (\RuntimeException $e) {
+        } catch (InsufficientPiecesException $e) {
+            return $this->json([
+                'error' => $e->getMessage(),
+                'pieces' => $user->getPieces(),
+            ], Response::HTTP_PAYMENT_REQUIRED);
+        } catch (BoosterUnavailableException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         }
 
         return $this->json([
             'booster' => $booster->getNom(),
             'cards' => $cards,
+            'pieces' => $user->getPieces(),
         ]);
     }
 }

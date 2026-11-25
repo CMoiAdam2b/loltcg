@@ -4,8 +4,10 @@ namespace App\Entity;
 
 use App\Repository\UserCardRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: UserCardRepository::class)]
+#[ORM\UniqueConstraint(name: 'UNIQ_USER_CARD_USER_CARD', fields: ['user', 'card'])]
 class UserCard
 {
     #[ORM\Id]
@@ -22,6 +24,8 @@ class UserCard
     private ?Card $card = null;
 
     #[ORM\Column]
+    #[Assert\NotNull]
+    #[Assert\Positive]
     private ?int $quantite = 1;
 
     #[ORM\Column]

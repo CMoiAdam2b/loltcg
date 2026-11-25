@@ -25,17 +25,27 @@ final class CollectionController extends AbstractController
         /** @var User $user */
         $user = $this->getUser();
         $regionSlug = $request->query->get('region') ?: null;
+        $requestedPage = max(1, $request->query->getInt('page', 1));
+        $currentPage = $requestedPage;
 
-        $userCards = $userCardRepository->findByUserWithFilters($user, $regionSlug);
+        $userCardsPaginator = $userCardRepository->paginateByUserWithFilters($user, $regionSlug, $currentPage, 24);
+        $totalPages = max(1, (int) ceil(count($userCardsPaginator) / 24));
+        $currentPage = min($currentPage, $totalPages);
+        if ($currentPage !== $requestedPage) {
+            $userCardsPaginator = $userCardRepository->paginateByUserWithFilters($user, $regionSlug, $currentPage, 24);
+        }
+        $userCards = $userCardsPaginator->getIterator()->getArrayCopy();
         $regions = $regionRepository->findBy([], ['nom' => 'ASC']);
-        $ownedMap = $userCardRepository->findOwnedCardQuantities($user);
+        $ownedCount = $userCardRepository->countOwnedCards($user);
 
         $totalCards = $cardRepository->count([]);
-        $ownedCount = count($ownedMap);
         $completionPercent = $totalCards > 0 ? (int) round(($ownedCount / $totalCards) * 100) : 0;
 
         return $this->render('collection/index.html.twig', [
             'userCards' => $userCards,
+            'displayedCount' => count($userCards),
+            'currentPage' => $currentPage,
+            'totalPages' => $totalPages,
             'regions' => $regions,
             'currentRegion' => $regionSlug,
             'ownedCount' => $ownedCount,
@@ -53,34 +63,46 @@ final class CollectionController extends AbstractController
     ): Response {
         $regionSlug = $request->query->get('region') ?: null;
         $status = $request->query->get('status') ?: 'all'; // all | owned | missing
+        if (!in_array($status, ['all', 'owned', 'missing'], true)) {
+            $status = 'all';
+        }
+        $user = $this->getUser();
+        $user = $user instanceof User ? $user : null;
+        $requestedPage = max(1, $request->query->getInt('page', 1));
+        $currentPage = $requestedPage;
 
-        $cards = $cardRepository->findAllWithFilters($regionSlug);
+        $cardPaginator = $cardRepository->paginateCatalogue(
+            $regionSlug,
+            $currentPage,
+            24,
+            $user,
+            $status,
+        );
+        $matchingCardsCount = count($cardPaginator);
+        $totalPages = max(1, (int) ceil($matchingCardsCount / 24));
+        $currentPage = min($currentPage, $totalPages);
+        if ($currentPage !== $requestedPage) {
+            $cardPaginator = $cardRepository->paginateCatalogue($regionSlug, $currentPage, 24, $user, $status);
+        }
+        $cards = $cardPaginator->getIterator()->getArrayCopy();
         $regions = $regionRepository->findBy([], ['nom' => 'ASC']);
 
-        $user = $this->getUser();
-        $ownedQuantities = $user instanceof User
-            ? $userCardRepository->findOwnedCardQuantities($user)
+        $pageCardIds = array_map(static fn ($card): int => (int) $card->getId(), $cards);
+        $ownedQuantities = $user !== null
+            ? $userCardRepository->findOwnedCardQuantities($user, $pageCardIds)
             : [];
-
-        // Filtre Possédées / Manquantes si le joueur est connecté
-        if ($user instanceof User && in_array($status, ['owned', 'missing'], true)) {
-            $cards = array_values(array_filter(
-                $cards,
-                static function ($card) use ($ownedQuantities, $status): bool {
-                    $isOwned = isset($ownedQuantities[$card->getId()]);
-                    return $status === 'owned' ? $isOwned : !$isOwned;
-                }
-            ));
-        }
 
         return $this->render('collection/catalogue.html.twig', [
             'cards' => $cards,
+            'currentPage' => $currentPage,
+            'totalPages' => $totalPages,
             'regions' => $regions,
             'currentRegion' => $regionSlug,
             'currentStatus' => $status,
             'ownedQuantities' => $ownedQuantities,
             'totalAllCards' => $cardRepository->count([]),
-            'ownedCount' => count($ownedQuantities),
+            'ownedCount' => $user !== null ? $userCardRepository->countOwnedCards($user) : 0,
+            'matchingCardsCount' => $matchingCardsCount,
         ]);
     }
 }

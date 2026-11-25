@@ -4,6 +4,7 @@ namespace App\Entity;
 
 use App\Repository\BoosterRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: BoosterRepository::class)]
 class Booster
@@ -14,12 +15,16 @@ class Booster
     private ?int $id = null;
 
     #[ORM\Column(length: 100)]
+    #[Assert\NotBlank]
+    #[Assert\Length(max: 100)]
     private ?string $nom = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $imagePack = null;
 
     #[ORM\Column]
+    #[Assert\NotNull]
+    #[Assert\Range(min: 1, max: 20)]
     private ?int $nbCartes = 5;
 
     #[ORM\Column]

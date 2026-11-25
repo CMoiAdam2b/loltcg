@@ -3,12 +3,21 @@
 {% block title %}Boosters — Runeterra TCG{% endblock %}
 
 {% block stylesheets %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/swiper@11.2.10/swiper-bundle.min.css"
+        integrity="sha384-gAPqlBuTCdtVcYt9ocMOYWrnBZ4XSL6q+4eXqwNycOr4iFczhNKtnYhF3NEXJM51"
+        crossorigin="anonymous"
+    >
 {% endblock %}
 
 {% block javascripts %}
     {{ parent() }}
-    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/swiper@11.2.10/swiper-bundle.min.js"
+        integrity="sha384-2UI1PfnXFjVMQ7/ZDEF70CR943oH3v6uZrFQGGqJYlvhh4g6z6uVktxYbOlAczav"
+        crossorigin="anonymous"
+    ></script>
 {% endblock %}
 
 {% block body %}
@@ -64,8 +73,9 @@
                     class="lol-btn lol-btn--open"
                     data-csrf="{{ csrf_token('open_booster') }}"
                 >
-                    Ouvrir le booster
+                    Ouvrir le booster · {{ boosterCost }} pièces
                 </button>
+                <p class="collection-subtitle">Chaque booster coûte {{ boosterCost }} pièces. Gagne des pièces en remportant des combats.</p>
             {% else %}
                 <a href="{{ path('app_login') }}" class="lol-btn lol-btn--locked">
                     Veuillez vous connecter pour ouvrir un booster
@@ -184,6 +194,22 @@
                 const tearPackTop = document.getElementById("tear-pack-top");
                 const tearProgress = document.getElementById("tear-progress");
                 const revealGrid = document.getElementById("reveal-grid");
+                const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;",
+                })[char]);
+                const safeImageUrl = (value) => {
+                    try {
+                        const url = new URL(value, window.location.origin);
+                        return ["http:", "https:"].includes(url.protocol) ? escapeHtml(url.href) : "";
+                    } catch {
+                        return "";
+                    }
+                };
+                const safeColor = (value) => /^#[0-9a-f]{6}$/i.test(value) ? value : "#9CA3AF";
 
                 const quickOpenBtn = document.getElementById("quick-open-btn");
                 const closeModalBtn = document.getElementById("close-modal-btn");
@@ -214,9 +240,9 @@
                     tearPack.classList.remove("is-torn", "is-dragging");
                     resetTearVisuals(false);
 
-                    tearPack.style.setProperty("--pack-color", currentBooster.color);
-                    document.getElementById("tear-img-top").src = currentBooster.img;
-                    document.getElementById("tear-img-body").src = currentBooster.img;
+                    tearPack.style.setProperty("--pack-color", safeColor(currentBooster.color));
+                    document.getElementById("tear-img-top").src = safeImageUrl(currentBooster.img);
+                    document.getElementById("tear-img-body").src = safeImageUrl(currentBooster.img);
                     document.getElementById("tear-region-tag").textContent =
                         currentBooster.region;
                     document.getElementById("tear-pack-name").textContent =
@@ -285,12 +311,21 @@
                         ]);
 
                         if (!result.ok) {
+                            if (Number.isInteger(result.data.pieces)) {
+                                const wallet = document.querySelector("[data-wallet-balance]");
+                                if (wallet) wallet.textContent = `${result.data.pieces} pièces`;
+                            }
                             alert(
                                 result.data.error ||
                                     "Erreur lors de l'ouverture du booster.",
                             );
                             closeModal();
                             return;
+                        }
+
+                        const wallet = document.querySelector("[data-wallet-balance]");
+                        if (wallet && Number.isInteger(result.data.pieces)) {
+                            wallet.textContent = `${result.data.pieces} pièces`;
                         }
 
                         renderCards(result.data.cards);
@@ -398,7 +433,7 @@
                         const el = document.createElement("div");
                         el.className = "tcg-card";
                         el.style.animationDelay = `${index * 75}ms`;
-                        el.style.setProperty("--rarity-color", card.rarity.couleurHex);
+                        el.style.setProperty("--rarity-color", safeColor(card.rarity.couleurHex));
 
                         const badgeHtml = card.isNew
                             ? `<span class="tcg-card__badge tcg-card__badge--new">Nouveau</span>`
@@ -412,11 +447,11 @@
                         </div>
                         <div class="tcg-card__front">
                             ${badgeHtml}
-                            <img src="${card.image}" alt="${card.nom}" draggable="false">
+                            <img src="${safeImageUrl(card.image)}" alt="${escapeHtml(card.nom)}" draggable="false">
                             <div class="tcg-card__info">
-                                <span class="tcg-card__rarity">${card.rarity.nom}</span>
-                                <div class="tcg-card__name">${card.nom}</div>
-                                <div class="tcg-card__title">${card.titre ?? ""}</div>
+                                <span class="tcg-card__rarity">${escapeHtml(card.rarity.nom)}</span>
+                                <div class="tcg-card__name">${escapeHtml(card.nom)}</div>
+                                <div class="tcg-card__title">${escapeHtml(card.titre)}</div>
                                 <div class="tcg-card__stats">
                                     <span>ATK ${card.attaque ?? "-"}</span>
                                     <span>PV ${card.pv ?? "-"}</span>

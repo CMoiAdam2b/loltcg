@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Tests\Service;
+
+use App\Entity\BotDeck;
+use App\Entity\Card;
+use App\Entity\Deck;
+use App\Entity\Rarity;
+use App\Entity\Region;
+use App\Repository\CardRepository;
+use App\Service\BattleService;
+use PHPUnit\Framework\TestCase;
+
+final class BattleServiceTest extends TestCase
+{
+    public function testQSkillUsesRiotManaCostAndDealsIncreasedDamage(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $baseAttack = $state['player']['team'][0]['atk'];
+
+        $state = $service->executePlayerAction($state, 'skill');
+
+        self::assertSame(80, $state['player']['team'][0]['mana']);
+        self::assertGreaterThan($baseAttack, $state['lastEvents'][0]['damage']);
+        self::assertSame('Q de test', $state['player']['team'][0]['basicSkill']['name']);
+    }
+
+    public function testSkillCannotBeCastWithoutEnoughMana(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $state['player']['team'][0]['mana'] = 5;
+
+        $this->expectException(\InvalidArgumentException::class);
+        $service->executePlayerAction($state, 'skill');
+    }
+
+    public function testUltimateCostsRiotManaAndDealsMoreDamageThanTheBasicSkill(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $baseAttack = $state['player']['team'][0]['atk'];
+
+        $state = $service->executePlayerAction($state, 'ultimate');
+
+        self::assertSame(50, $state['player']['team'][0]['mana']);
+        self::assertGreaterThan((int) round($baseAttack * 1.5), $state['lastEvents'][0]['damage']);
+    }
+
+    public function testSwitchingChampionDoesNotTriggerBotActionOrAdvanceTurn(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $playerHp = $state['player']['team'][1]['hp'];
+        $botHp = $state['bot']['team'][0]['hp'];
+
+        $state = $service->executePlayerAction($state, 'switch', 1);
+
+        self::assertSame(1, $state['turn']);
+        self::assertSame(1, $state['player']['activeIndex']);
+        self::assertSame($playerHp, $state['player']['team'][1]['hp']);
+        self::assertSame($botHp, $state['bot']['team'][0]['hp']);
+    }
+
+    public function testManaPotionRestoresThirtyPercentBeforeTheBotResponds(): void
+    {
+        [$service, $deck, $botDeck] = $this->createBattle();
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $state['player']['team'][0]['mana'] = 20;
+
+        $state = $service->executePlayerAction($state, 'use_mana_potion');
+
+        self::assertSame(60, $state['player']['team'][0]['mana']);
+        self::assertSame(2, $state['turn']);
+    }
+
+    /**
+     * @return array{BattleService, Deck, BotDeck}
+     */
+    private function createBattle(): array
+    {
+        $service = new BattleService($this->createStub(CardRepository::class));
+        $region = (new Region())->setNom('Test')->setSlug('test')->setCouleurHex('#123456');
+        $rarity = (new Rarity())->setNom('Commune')->setOrdre(1)->setTauxDrop(100)->setCouleurHex('#123456');
+        $deck = (new Deck())->setNom('Joueur');
+        $botDeck = (new BotDeck())->setNom('Bot')->setDifficulte('Facile')->setEstActif(true);
+
+        for ($index = 0; $index < 4; $index++) {
+            $playerCard = $this->createCard($region, $rarity, 100, 100)
+                ->setMana(100)
+                ->setBasicSkillName('Q de test')
+                ->setBasicSkillCost(30)
+                ->setUltimateName('R de test')
+                ->setUltimateCost(60);
+            $botCard = $this->createCard($region, $rarity, 1, 1000)
+                ->setMana(100)
+                ->setBasicSkillCost(20)
+                ->setUltimateCost(40);
+
+            $deck->addCard($playerCard);
+            $botDeck->addCard($botCard);
+        }
+
+        return [$service, $deck, $botDeck];
+    }
+
+    private function createCard(Region $region, Rarity $rarity, int $attack, int $health): Card
+    {
+        return (new Card())
+            ->setNom('Champion test')
+            ->setImage('https://example.com/champion.png')
+            ->setAttaque($attack)
+            ->setPv($health)
+            ->setRegion($region)
+            ->setRarity($rarity);
+    }
+}

@@ -7,7 +7,7 @@
         <div class="col-md-3">
             <div class="card p-3 border-success">
                 <div class="text-muted small">Joueurs en ligne (5 min)</div>
-                <div class="fs-2 fw-bold text-success">{{ onlineUsers|length }}</div>
+                <div class="fs-2 fw-bold text-success">{{ onlineUserCount }}</div>
             </div>
         </div>
         <div class="col-md-3">
@@ -32,12 +32,15 @@
 
     <div class="card">
         <div class="card-header fw-bold">
-            🟢 Joueurs actuellement connectés ({{ onlineUsers|length }})
+            🟢 Joueurs actuellement connectés ({{ onlineUserCount }})
         </div>
         <div class="card-body p-0">
             {% if onlineUsers is empty %}
                 <p class="p-3 mb-0 text-muted">Aucun joueur actif au cours des 5 dernières minutes.</p>
             {% else %}
+                {% if onlineUserCount > onlineUsers|length %}
+                    <p class="p-3 mb-0 text-muted">Les 50 activités les plus récentes sont affichées.</p>
+                {% endif %}
                 <table class="table table-striped mb-0">
                     <thead>
                         <tr>

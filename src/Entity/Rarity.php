@@ -6,6 +6,7 @@ use App\Repository\RarityRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: RarityRepository::class)]
 class Rarity
@@ -16,15 +17,22 @@ class Rarity
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
+    #[Assert\NotBlank]
+    #[Assert\Length(max: 50)]
     private ?string $nom = null;
 
     #[ORM\Column]
+    #[Assert\Positive]
     private ?int $ordre = null;
 
     #[ORM\Column]
+    #[Assert\NotNull]
+    #[Assert\Range(min: 0, max: 100)]
     private ?float $tauxDrop = null;
 
     #[ORM\Column(length: 7)]
+    #[Assert\NotBlank]
+    #[Assert\Regex('/^#[0-9A-Fa-f]{6}$/')]
     private ?string $couleurHex = null;
 
     /**

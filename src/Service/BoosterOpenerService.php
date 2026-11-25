@@ -10,10 +10,13 @@ use App\Entity\UserCard;
 use App\Repository\CardRepository;
 use App\Repository\RarityRepository;
 use App\Repository\UserCardRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 class BoosterOpenerService
 {
+    public const COST_IN_PIECES = 100;
+
     public function __construct(
         private CardRepository $cardRepository,
         private RarityRepository $rarityRepository,
@@ -28,11 +31,36 @@ class BoosterOpenerService
      */
     public function open(User $user, Booster $booster): array
     {
+        return $this->entityManager->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($user, $booster): array {
+            $entityManager->refresh($user, LockMode::PESSIMISTIC_WRITE);
+
+            if (!$booster->isEstActif()) {
+                throw new BoosterUnavailableException('Ce booster est indisponible.');
+            }
+
+            if ($user->getPieces() < self::COST_IN_PIECES) {
+                throw new InsufficientPiecesException(sprintf(
+                    'Il te faut %d pièces pour ouvrir ce booster.',
+                    self::COST_IN_PIECES,
+                ));
+            }
+
+            $user->setPieces($user->getPieces() - self::COST_IN_PIECES);
+
+            return $this->drawCards($user, $booster);
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function drawCards(User $user, Booster $booster): array
+    {
         $region = $booster->getRegion();
         $regionCards = $this->cardRepository->findBy(['region' => $region]);
 
         if (empty($regionCards)) {
-            throw new \RuntimeException('Aucune carte disponible pour cette région.');
+            throw new BoosterUnavailableException('Aucune carte disponible pour cette région.');
         }
 
         // Regroupe les cartes de la région par ID de rareté (1 seule requête SQL)
@@ -136,22 +164,29 @@ class BoosterOpenerService
      */
     private function pickWeightedRarity(array $rarities): Rarity
     {
-        $totalWeight = 0.0;
-        foreach ($rarities as $rarity) {
-            $totalWeight += $rarity->getTauxDrop();
+        $positiveRarities = array_values(array_filter(
+            $rarities,
+            static fn (Rarity $rarity): bool => $rarity->getTauxDrop() > 0
+        ));
+        if ($positiveRarities === []) {
+            throw new BoosterUnavailableException('Aucune rareté avec un taux de drop positif n’est disponible.');
         }
 
-        // Precision au centième (gère les taux décimaux comme 2.5%)
-        $roll = random_int(1, max(1, (int) round($totalWeight * 100))) / 100;
+        $totalWeight = array_sum(array_map(
+            static fn (Rarity $rarity): float => $rarity->getTauxDrop(),
+            $positiveRarities
+        ));
+
+        $roll = random_int(1, 1_000_000) / 1_000_000 * $totalWeight;
         $cumulative = 0.0;
 
-        foreach ($rarities as $rarity) {
+        foreach ($positiveRarities as $rarity) {
             $cumulative += $rarity->getTauxDrop();
             if ($roll <= $cumulative) {
                 return $rarity;
             }
         }
 
-        return $rarities[array_key_last($rarities)];
+        return $positiveRarities[array_key_last($positiveRarities)];
     }
 }

@@ -8,7 +8,7 @@
             <div>
                 <h1>Collection de {{ app.user.username }}</h1>
                 <p class="collection-subtitle">
-                    Triée par rareté (de Commune à Mythique) — {{ userCards|length }} carte(s) affichée(s)
+                    Triée par rareté (de Commune à Mythique) — {{ displayedCount }} carte(s) affichée(s)
                 </p>
             </div>
 
@@ -60,7 +60,15 @@
             <div class="cards-grid">
                 {% for uc in userCards %}
                     {% set card = uc.card %}
-                    <article class="tcg-grid-card" style="--rarity-color: {{ card.rarity.couleurHex }};">
+                    <article
+                        class="tcg-grid-card {{ card.rarity.ordre >= 3 ? 'tcg-grid-card--holographic' : '' }}"
+                        style="--rarity-color: {{ card.rarity.couleurHex }};"
+                        tabindex="0"
+                        role="button"
+                        aria-haspopup="dialog"
+                        data-card-preview
+                        aria-label="Agrandir {{ card.nom }}, rareté {{ card.rarity.nom }}"
+                    >
                         <span class="tcg-grid-card__qty">x{{ uc.quantite }}</span>
                         <span class="tcg-grid-card__region" style="--region-color: {{ card.region.couleurHex }};">
                             {{ card.region.nom }}
@@ -80,6 +88,20 @@
                     </article>
                 {% endfor %}
             </div>
+        {% endif %}
+
+        {% include 'collection/_card_preview_dialog.html.twig' %}
+
+        {% if totalPages > 1 %}
+            <nav class="filter-bar" aria-label="Pagination de la collection">
+                {% if currentPage > 1 %}
+                    <a class="filter-pill" href="{{ path('app_collection', {region: currentRegion, page: currentPage - 1}) }}">Précédent</a>
+                {% endif %}
+                <span class="filter-pill is-active">Page {{ currentPage }} / {{ totalPages }}</span>
+                {% if currentPage < totalPages %}
+                    <a class="filter-pill" href="{{ path('app_collection', {region: currentRegion, page: currentPage + 1}) }}">Suivant</a>
+                {% endif %}
+            </nav>
         {% endif %}
     </main>
 {% endblock %}

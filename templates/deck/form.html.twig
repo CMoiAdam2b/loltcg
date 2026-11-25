@@ -16,7 +16,7 @@
             <div class="lol-alert-error">{{ error }}</div>
         {% endif %}
 
-        <form method="post" id="deck-builder-form" class="deck-builder">
+        <form method="post" id="deck-builder-form" class="deck-builder" data-selected-ids="{{ selectedIds|json_encode|e('html_attr') }}">
             <input type="hidden" name="_token" value="{{ csrf_token('deck_form') }}">
             <div id="deck-hidden-inputs"></div>
 
@@ -118,7 +118,23 @@
         if (!form || form.dataset.initialized === 'true') return;
         form.dataset.initialized = 'true';
 
-        const preselected = {{ selectedIds|json_encode|raw }};
+        const preselected = JSON.parse(form.dataset.selectedIds);
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        })[char]);
+        const safeImageUrl = (value) => {
+            try {
+                const url = new URL(value, window.location.origin);
+                return ['http:', 'https:'].includes(url.protocol) ? escapeHtml(url.href) : '';
+            } catch {
+                return '';
+            }
+        };
+        const safeColor = (value) => /^#[0-9a-f]{6}$/i.test(value) ? value : '#9CA3AF';
         const cardEls = Array.from(document.querySelectorAll('.deck-pickable'));
         const slotsContainer = document.getElementById('deck-slots-preview');
         const hiddenInputs = document.getElementById('deck-hidden-inputs');
@@ -188,13 +204,13 @@
 
                     const slot = document.createElement('div');
                     slot.className = 'deck-slot deck-slot--filled';
-                    slot.style.setProperty('--rarity-color', card.rarityColor);
+                    slot.style.setProperty('--rarity-color', safeColor(card.rarityColor));
                     slot.title = 'Cliquer pour retirer';
                     slot.innerHTML = `
-                        <img src="${card.img}" alt="${card.name}">
+                        <img src="${safeImageUrl(card.img)}" alt="${escapeHtml(card.name)}">
                         <div class="deck-slot__meta">
-                            <strong>${card.name}</strong>
-                            <span>${card.atk} ATK · ${card.pv} PV</span>
+                            <strong>${escapeHtml(card.name)}</strong>
+                            <span>${escapeHtml(card.atk)} ATK · ${escapeHtml(card.pv)} PV</span>
                         </div>
                         <span class="deck-slot__remove">&times;</span>
                     `;
