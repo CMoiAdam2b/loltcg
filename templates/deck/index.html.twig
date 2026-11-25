@@ -8,7 +8,8 @@
             <div>
                 <h1>Mes Decks de Combat</h1>
                 <p class="collection-subtitle">
-                    Compose des équipes de 4 champions issus de ta collection (2 champions de la même région = +10% ATK)
+                    Compose des équipes de 4 champions. Une synergie s’active à partir de
+                    {{ synergyMinChampionCount }} champions d’une même région (+{{ synergyBonusPercent }} % ATK).
                 </p>
             </div>
 
@@ -39,7 +40,7 @@
                         {% set rName = card.region.nom %}
                         {% set nextCount = (regionCounts[rName] ?? 0) + 1 %}
                         {% set regionCounts = regionCounts|merge({(rName): nextCount}) %}
-                        {% if nextCount >= 2 %}
+                        {% if nextCount >= synergyMinChampionCount %}
                             {% set synergyRegion = rName %}
                         {% endif %}
                     {% endfor %}
@@ -49,7 +50,7 @@
                             <div>
                                 <h2 class="deck-card__title">{{ deck.nom }}</h2>
                                 {% if synergyRegion %}
-                                    <span class="deck-synergy-badge">⚡ Synergie {{ synergyRegion }} (+10% ATK)</span>
+                                    <span class="deck-synergy-badge">⚡ Synergie {{ synergyRegion }} (+{{ synergyBonusPercent }} % ATK)</span>
                                 {% else %}
                                     <span class="deck-synergy-badge deck-synergy-badge--none">Aucune synergie régionale</span>
                                 {% endif %}

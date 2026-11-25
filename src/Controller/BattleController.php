@@ -104,6 +104,9 @@ final class BattleController extends AbstractController
                 $state['player']['team'][0]['basicSkill'],
                 $state['bot']['team'][0]['ultimate'],
                 $state['inventory'],
+                $state['combatRules']['basicSkillDamagePercent'],
+                $state['combatRules']['ultimateDamagePercent'],
+                $state['combatRules']['synergyAttackBonusPercent'],
             )
         ) {
             $request->getSession()->remove(self::SESSION_KEY);
@@ -144,6 +147,9 @@ final class BattleController extends AbstractController
                 $state['player']['team'][0]['basicSkill'],
                 $state['bot']['team'][0]['ultimate'],
                 $state['inventory'],
+                $state['combatRules']['basicSkillDamagePercent'],
+                $state['combatRules']['ultimateDamagePercent'],
+                $state['combatRules']['synergyAttackBonusPercent'],
             )
         ) {
             $session->remove(self::SESSION_KEY);

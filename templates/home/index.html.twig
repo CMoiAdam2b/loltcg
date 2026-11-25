@@ -36,6 +36,7 @@
                                 class="swiper-slide"
                                 data-booster-id="{{ booster.id }}"
                                 data-booster-name="{{ booster.nom }}"
+                                data-booster-price="{{ booster.price }}"
                                 data-booster-desc="{{ booster.region.description }}"
                                 data-booster-img="{{ booster.imagePack }}"
                                 data-booster-color="{{ booster.region.couleurHex }}"
@@ -73,9 +74,11 @@
                     class="lol-btn lol-btn--open"
                     data-csrf="{{ csrf_token('open_booster') }}"
                 >
-                    Ouvrir le booster · {{ boosterCost }} pièces
+                    Ouvrir le booster · {{ boosters[0].price }} pièces
                 </button>
-                <p class="collection-subtitle">Chaque booster coûte {{ boosterCost }} pièces. Gagne des pièces en remportant des combats.</p>
+                <p id="booster-price-description" class="collection-subtitle">
+                    Ce booster coûte {{ boosters[0].price }} pièces. Gagne des pièces en remportant des combats.
+                </p>
             {% else %}
                 <a href="{{ path('app_login') }}" class="lol-btn lol-btn--locked">
                     Veuillez vous connecter pour ouvrir un booster
@@ -143,6 +146,7 @@
                 const titleEl = document.getElementById("active-booster-title");
                 const descEl = document.getElementById("active-booster-desc");
                 const openBtn = document.getElementById("open-booster-btn");
+                const priceDescriptionEl = document.getElementById("booster-price-description");
 
                 let currentBooster = null;
 
@@ -154,6 +158,7 @@
                     currentBooster = {
                         id: activeSlide.dataset.boosterId,
                         name: activeSlide.dataset.boosterName,
+                        price: activeSlide.dataset.boosterPrice,
                         desc: activeSlide.dataset.boosterDesc,
                         img: activeSlide.dataset.boosterImg,
                         color: activeSlide.dataset.boosterColor,
@@ -162,6 +167,10 @@
 
                     if (titleEl) titleEl.textContent = currentBooster.name;
                     if (descEl) descEl.textContent = currentBooster.desc;
+                    if (openBtn) openBtn.textContent = `Ouvrir le booster · ${currentBooster.price} pièces`;
+                    if (priceDescriptionEl) {
+                        priceDescriptionEl.textContent = `Ce booster coûte ${currentBooster.price} pièces. Gagne des pièces en remportant des combats.`;
+                    }
                 };
 
                 const swiper = new Swiper("#booster-swiper", {

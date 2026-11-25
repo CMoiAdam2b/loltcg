@@ -23,7 +23,6 @@ final class HomeController extends AbstractController
 
         return $this->render('home/index.html.twig', [
             'boosters' => $boosters,
-            'boosterCost' => BoosterOpenerService::COST_IN_PIECES,
         ]);
     }
 

@@ -3,13 +3,18 @@
 namespace App\Service;
 
 use App\Entity\BattleMatch;
+use App\Entity\GameSettings;
 use App\Entity\User;
+use App\Repository\GameSettingsRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class BattleRewardService
 {
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private GameSettingsRepository $gameSettingsRepository,
+    ) {}
 
     public function start(User $user, string $difficulty): int
     {
@@ -40,7 +45,8 @@ final class BattleRewardService
             }
 
             $entityManager->refresh($user, LockMode::PESSIMISTIC_WRITE);
-            $reward = $result === 'victory' ? $this->rewardFor($match->getDifficulty()) : 0;
+            $settings = $this->gameSettingsRepository->getCurrent();
+            $reward = $result === 'victory' ? $this->rewardFor($match->getDifficulty(), $settings) : 0;
 
             $user->setPieces($user->getPieces() + $reward);
             $match->finish($result, $reward);
@@ -59,12 +65,12 @@ final class BattleRewardService
         };
     }
 
-    private function rewardFor(string $difficulty): int
+    private function rewardFor(string $difficulty, GameSettings $settings): int
     {
         return match ($difficulty) {
-            'Normal' => 50,
-            'Boss' => 75,
-            default => 25,
+            'Normal' => $settings->getNormalVictoryReward(),
+            'Boss' => $settings->getBossVictoryReward(),
+            default => $settings->getEasyVictoryReward(),
         };
     }
 }

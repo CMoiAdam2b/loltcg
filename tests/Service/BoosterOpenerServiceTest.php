@@ -14,14 +14,16 @@ use App\Tests\DatabaseTestCase;
 
 final class BoosterOpenerServiceTest extends DatabaseTestCase
 {
-    public function testOpeningBoosterChargesOneHundredPiecesAndAddsFiveCards(): void
+    public function testOpeningBoosterUsesConfiguredPriceAndAddsFiveCards(): void
     {
         [$user, $booster] = $this->createPlayerAndBooster();
+        $booster->setPrice(125);
+        $this->entityManager->flush();
 
         $cards = self::getContainer()->get(BoosterOpenerService::class)->open($user, $booster);
 
         self::assertCount(5, $cards);
-        self::assertSame(100, $user->getPieces());
+        self::assertSame(75, $user->getPieces());
         self::assertSame(5, array_sum(array_map(
             static fn (UserCard $userCard): int => $userCard->getQuantite(),
             $this->entityManager->getRepository(UserCard::class)->findBy(['user' => $user]),
@@ -70,7 +72,8 @@ final class BoosterOpenerServiceTest extends DatabaseTestCase
         $user = (new User())
             ->setEmail('test@example.com')
             ->setUsername('TestUser')
-            ->setPassword('not-a-real-password');
+            ->setPassword('not-a-real-password')
+            ->setPieces(200);
 
         $commonCard = (new Card())
             ->setNom('Common')

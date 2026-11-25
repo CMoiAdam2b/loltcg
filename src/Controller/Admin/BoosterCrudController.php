@@ -8,7 +8,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
-
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class BoosterCrudController extends AbstractCrudController
@@ -24,6 +23,7 @@ class BoosterCrudController extends AbstractCrudController
     yield TextField::new('nom', 'Nom du booster');
     yield AssociationField::new('region', 'Région');
     yield IntegerField::new('nbCartes', 'Nb de cartes');
+    yield IntegerField::new('price', 'Prix en pièces');
     yield TextField::new('imagePack', 'URL image du paquet');
     yield BooleanField::new('estActif', 'Actif sur le site');
 }

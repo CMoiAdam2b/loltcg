@@ -3,20 +3,20 @@
 namespace App\Service;
 
 use App\Entity\Card;
+use App\Entity\GameSettings;
 use App\Repository\CardRepository;
+use App\Repository\GameSettingsRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class RiotChampionDataService
 {
-    private const BASIC_SKILL_FALLBACK_RATE = 0.20;
-    private const ULTIMATE_FALLBACK_RATE = 0.50;
-
     public function __construct(
         private HttpClientInterface $httpClient,
         private CardRepository $cardRepository,
         private EntityManagerInterface $entityManager,
+        private GameSettingsRepository $gameSettingsRepository,
         #[Autowire('%env(RIOT_DDRAGON_VERSION)%')]
         private string $dataDragonVersion,
     ) {}
@@ -47,8 +47,9 @@ final class RiotChampionDataService
     /**
      * @param array<string, mixed> $champion
      */
-    public function applyToCard(Card $card, array $champion): void
+    public function applyToCard(Card $card, array $champion, ?GameSettings $settings = null): void
     {
+        $settings ??= $this->gameSettingsRepository->getCurrent();
         $stats = $champion['stats'] ?? null;
         $spells = $champion['spells'] ?? null;
         if (!is_array($stats) || !is_array($spells) || !isset($spells[0], $spells[3])) {
@@ -65,7 +66,7 @@ final class RiotChampionDataService
         }
 
         $mana = max(0, (int) ($stats['mp'] ?? 0));
-        $maxMana = $mana > 0 ? $mana : 100;
+        $maxMana = $mana > 0 ? $mana : $settings->getDefaultMaxMana();
         $basicSkillCost = $this->firstCost($basicSkill['cost'] ?? null);
         $ultimateCost = $this->firstCost($ultimate['cost'] ?? null);
 
@@ -76,12 +77,12 @@ final class RiotChampionDataService
             ->setBasicSkillDescription($this->nullableString($basicSkill['description'] ?? null))
             ->setBasicSkillCost($basicSkillCost > 0
                 ? $basicSkillCost
-                : (int) ceil($maxMana * self::BASIC_SKILL_FALLBACK_RATE))
+                : (int) ceil($maxMana * $settings->getFallbackBasicSkillCostPercent() / 100))
             ->setUltimateName(mb_substr((string) ($ultimate['name'] ?? 'Ultime'), 0, 100))
             ->setUltimateDescription($this->nullableString($ultimate['description'] ?? null))
             ->setUltimateCost($ultimateCost > 0
                 ? $ultimateCost
-                : (int) ceil($maxMana * self::ULTIMATE_FALLBACK_RATE));
+                : (int) ceil($maxMana * $settings->getFallbackUltimateCostPercent() / 100));
     }
 
     /**
@@ -96,6 +97,7 @@ final class RiotChampionDataService
 
         $updated = 0;
         $missing = [];
+        $settings = $this->gameSettingsRepository->getCurrent();
         foreach ($this->fetchChampions() as $champion) {
             if (!is_array($champion) || !is_string($champion['name'] ?? null)) {
                 throw new \RuntimeException('Une entrée champion Data Dragon est invalide.');
@@ -108,7 +110,7 @@ final class RiotChampionDataService
             }
 
             foreach ($cards as $card) {
-                $this->applyToCard($card, $champion);
+                $this->applyToCard($card, $champion, $settings);
                 $updated++;
             }
         }

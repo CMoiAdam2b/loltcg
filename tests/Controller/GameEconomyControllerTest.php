@@ -6,6 +6,7 @@ use App\Entity\Booster;
 use App\Entity\BotDeck;
 use App\Entity\Card;
 use App\Entity\Deck;
+use App\Entity\GameSettings;
 use App\Entity\Potion;
 use App\Entity\Rarity;
 use App\Entity\Region;
@@ -29,6 +30,8 @@ final class GameEconomyControllerTest extends WebTestCase
         $this->entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         (new SchemaTool($this->entityManager))
             ->createSchema($this->entityManager->getMetadataFactory()->getAllMetadata());
+        $this->entityManager->persist(new GameSettings());
+        $this->entityManager->flush();
     }
 
     public function testOpeningBoosterThroughHttpChargesOneHundredPieces(): void
@@ -124,6 +127,26 @@ final class GameEconomyControllerTest extends WebTestCase
         self::assertSame(1, $inventoryItem?->getQuantity());
     }
 
+    public function testRegistrationUsesConfiguredStartingPieces(): void
+    {
+        $settings = $this->entityManager->find(GameSettings::class, GameSettings::ID);
+        $settings->setStartingPieces(425);
+        $this->entityManager->flush();
+
+        $crawler = $this->client->request('GET', '/register');
+        $form = $crawler->selectButton('Créer mon compte')->form([
+            'registration_form[email]' => 'new-player@example.com',
+            'registration_form[username]' => 'NewPlayer',
+            'registration_form[plainPassword]' => 'testing-password-123',
+        ]);
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/');
+        $this->entityManager->clear();
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'new-player@example.com']);
+        self::assertSame(425, $user?->getPieces());
+    }
+
     public function testBattlePotionConsumesStoredInventoryAndAnAction(): void
     {
         [$user, , $deck, $botDeck] = $this->createPlayerAndContent(withBattleDecks: true, playerAttack: 1);
@@ -197,7 +220,8 @@ final class GameEconomyControllerTest extends WebTestCase
         $user = (new User())
             ->setEmail('test@example.com')
             ->setUsername('TestUser')
-            ->setPassword('not-a-real-password');
+            ->setPassword('not-a-real-password')
+            ->setPieces(200);
 
         $this->entityManager->persist($region);
         $this->entityManager->persist($rarity);

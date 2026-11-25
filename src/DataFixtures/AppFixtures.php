@@ -4,27 +4,29 @@ namespace App\DataFixtures;
 
 use App\Entity\Booster;
 use App\Entity\Card;
+use App\Entity\GameSettings;
 use App\Entity\Potion;
 use App\Entity\Rarity;
 use App\Entity\Region;
-use App\Entity\User;
 use App\Service\RiotChampionDataService;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class AppFixtures extends Fixture
 {
     public function __construct(
-        private UserPasswordHasherInterface $passwordHasher,
         private RiotChampionDataService $riotChampionDataService,
-        #[Autowire('%app.fixtures.admin_password%')]
-        private string $adminPassword,
     ) {}
 
     public function load(ObjectManager $manager): void
     {
+        if ($manager->getRepository(GameSettings::class)->find(GameSettings::ID) === null) {
+            $manager->persist(new GameSettings());
+        }
+        $manager->flush();
+        $gameSettings = $manager->getRepository(GameSettings::class)->find(GameSettings::ID)
+            ?? throw new \LogicException('Les paramètres du jeu n’ont pas été initialisés.');
+
         foreach ([
             [
                 'Potion de vie',
@@ -49,15 +51,6 @@ class AppFixtures extends Fixture
                 ->setEffectPercent(30)
                 ->setActive(true);
             $manager->persist($potion);
-        }
-
-        if ($this->adminPassword !== '') {
-            $admin = new User();
-            $admin->setEmail('admin@runeterra.gg')
-                ->setUsername('AdminRuneterra')
-                ->setRoles(['ROLE_ADMIN'])
-                ->setPassword($this->passwordHasher->hashPassword($admin, $this->adminPassword));
-            $manager->persist($admin);
         }
 
         // 2. LES 5 RARETÉS (somme des taux = 100 %)
@@ -165,7 +158,7 @@ class AppFixtures extends Fixture
                     ->setPv($pv)
                     ->setRegion($regions[$regionSlug])
                     ->setRarity($rarity);
-                $this->riotChampionDataService->applyToCard($card, $champ);
+                $this->riotChampionDataService->applyToCard($card, $champ, $gameSettings);
 
                 $manager->persist($card);
             }

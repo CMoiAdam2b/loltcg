@@ -4,10 +4,12 @@ namespace App\Service;
 
 use App\Entity\Booster;
 use App\Entity\Card;
+use App\Entity\GameSettings;
 use App\Entity\Rarity;
 use App\Entity\User;
 use App\Entity\UserCard;
 use App\Repository\CardRepository;
+use App\Repository\GameSettingsRepository;
 use App\Repository\RarityRepository;
 use App\Repository\UserCardRepository;
 use Doctrine\DBAL\LockMode;
@@ -15,12 +17,11 @@ use Doctrine\ORM\EntityManagerInterface;
 
 class BoosterOpenerService
 {
-    public const COST_IN_PIECES = 100;
-
     public function __construct(
         private CardRepository $cardRepository,
         private RarityRepository $rarityRepository,
         private UserCardRepository $userCardRepository,
+        private GameSettingsRepository $gameSettingsRepository,
         private EntityManagerInterface $entityManager,
     ) {}
 
@@ -38,23 +39,24 @@ class BoosterOpenerService
                 throw new BoosterUnavailableException('Ce booster est indisponible.');
             }
 
-            if ($user->getPieces() < self::COST_IN_PIECES) {
+            $price = $booster->getPrice();
+            if ($user->getPieces() < $price) {
                 throw new InsufficientPiecesException(sprintf(
                     'Il te faut %d pièces pour ouvrir ce booster.',
-                    self::COST_IN_PIECES,
+                    $price,
                 ));
             }
 
-            $user->setPieces($user->getPieces() - self::COST_IN_PIECES);
+            $user->setPieces($user->getPieces() - $price);
 
-            return $this->drawCards($user, $booster);
+            return $this->drawCards($user, $booster, $this->gameSettingsRepository->getCurrent());
         });
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function drawCards(User $user, Booster $booster): array
+    private function drawCards(User $user, Booster $booster, GameSettings $settings): array
     {
         $region = $booster->getRegion();
         $regionCards = $this->cardRepository->findBy(['region' => $region]);
@@ -77,10 +79,10 @@ class BoosterOpenerService
             static fn (Rarity $r): bool => !empty($cardsByRarity[$r->getId()])
         ));
 
-        // Pour la 5e carte : exclut la rareté 1 (Commune) s'il existe des raretés supérieures
+        // La dernière carte respecte le seuil de rareté configuré si celui-ci est disponible.
         $guaranteedRarities = array_values(array_filter(
             $availableRarities,
-            static fn (Rarity $r): bool => $r->getOrdre() > 1
+            static fn (Rarity $r): bool => $r->getOrdre() >= $settings->getGuaranteedLastCardMinRarityOrder()
         ));
         if (empty($guaranteedRarities)) {
             $guaranteedRarities = $availableRarities;

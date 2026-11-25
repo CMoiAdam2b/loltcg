@@ -27,6 +27,10 @@ class Booster
     #[Assert\Range(min: 1, max: 20)]
     private ?int $nbCartes = 5;
 
+    #[ORM\Column(options: ['default' => 100])]
+    #[Assert\PositiveOrZero]
+    private int $price = 100;
+
     #[ORM\Column]
     private ?bool $estActif = true;
 
@@ -71,6 +75,18 @@ class Booster
     public function setNbCartes(int $nbCartes): static
     {
         $this->nbCartes = $nbCartes;
+
+        return $this;
+    }
+
+    public function getPrice(): int
+    {
+        return $this->price;
+    }
+
+    public function setPrice(int $price): static
+    {
+        $this->price = $price;
 
         return $this;
     }

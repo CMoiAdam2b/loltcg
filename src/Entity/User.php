@@ -47,9 +47,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $avatar = null;
 
-    #[ORM\Column(options: ['default' => 200])]
+    #[ORM\Column(options: ['default' => 0])]
     #[Assert\PositiveOrZero]
-    private int $pieces = 200;
+    private int $pieces = 0;
 
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;

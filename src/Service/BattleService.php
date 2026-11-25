@@ -5,17 +5,17 @@ namespace App\Service;
 use App\Entity\BotDeck;
 use App\Entity\Card;
 use App\Entity\Deck;
+use App\Entity\GameSettings;
 use App\Entity\Potion;
 use App\Entity\Region;
 use App\Repository\CardRepository;
+use App\Repository\GameSettingsRepository;
 
 class BattleService
 {
-    private const MANA_REGEN_RATE = 0.10;
-    private const MANA_ON_KILL = 20;
-
     public function __construct(
         private CardRepository $cardRepository,
+        private GameSettingsRepository $gameSettingsRepository,
     ) {}
 
     /**
@@ -25,7 +25,7 @@ class BattleService
      */
     public function createBattleState(Deck $playerDeck, ?Region $botRegion = null, ?BotDeck $botDeck = null): array
     { 
-    
+        $settings = $this->gameSettingsRepository->getCurrent();
         $playerCards = $playerDeck->getCards()->toArray();
         if (count($playerCards) !== 4) {
             throw new \InvalidArgumentException('Ton deck doit contenir exactement 4 champions.');
@@ -50,21 +50,22 @@ class BattleService
         $botName = $botRegion ? 'Escouade ' . $botRegion->getNom() : 'Bot Runeterra (Aléatoire)';
     }
 
-        [$playerTeam,$playerSynergy] = $this->buildTeam($playerCards);
-        [$botTeam,$botSynergy] = $this->buildTeam($botCards);
+        [$playerTeam,$playerSynergy] = $this->buildTeam($playerCards, $settings);
+        [$botTeam,$botSynergy] = $this->buildTeam($botCards, $settings);
 
         $initialLogs = [
             sprintf('⚔️ Le combat commence : %s vs %s !', $playerDeck->getNom(),$botName),
         ];
 
-        if ($playerSynergy) {$initialLogs[] = sprintf('⚡ Ta synergie %s est active (+10%% ATK).', $playerSynergy);
+        if ($playerSynergy) {$initialLogs[] = sprintf('⚡ Ta synergie %s est active (+%d%% ATK).', $playerSynergy, $settings->getSynergyAttackBonusPercent());
         }
-        if ($botSynergy) {$initialLogs[] = sprintf('⚡ L\'adversaire active la synergie %s (+10%% ATK).', $botSynergy);
+        if ($botSynergy) {$initialLogs[] = sprintf('⚡ L\'adversaire active la synergie %s (+%d%% ATK).', $botSynergy, $settings->getSynergyAttackBonusPercent());
         }
 
         return [
             'turn' => 1,
             'status' => 'ongoing', // ongoing | victory | defeat
+            'combatRules' => $settings->toCombatRules(),
             'botRegionId' => $botRegion?->getId(),
             'player' => [
                 'deckId' => $playerDeck->getId(),
@@ -102,6 +103,22 @@ class BattleService
             return $state;
         }
 
+        $rules = $state['combatRules'] ?? $this->gameSettingsRepository->getCurrent()->toCombatRules();
+        $rules['ultimateCooldownTurns'] ??= 3;
+        $state['combatRules'] = $rules;
+        foreach (['player', 'bot'] as $side) {
+            foreach ($state[$side]['team'] as &$fighter) {
+                if (!isset($fighter['ultimateCooldownRemaining'])) {
+                    $fighter['ultimateCooldownRemaining'] = max(
+                        0,
+                        ($fighter['ultimateAvailableTurn'] ?? $state['turn']) - $state['turn'],
+                    );
+                }
+                unset($fighter['ultimateAvailableTurn']);
+            }
+            unset($fighter);
+        }
+
         $events = [];
         $playerIndex = $state['player']['activeIndex'];
         $botIndex = $state['bot']['activeIndex'];
@@ -135,20 +152,24 @@ class BattleService
             $state['lastEvents'] = $events;
 
             return $state;
-        } elseif ($action === 'use_potion') {
+        }
+
+        if ($action === 'use_potion') {
             if ($potion === null) {
                 throw new \InvalidArgumentException('Potion invalide.');
             }
 
             $this->applyPotion($state, $potion, $events, $playerIndex, $botIndex);
         } elseif (in_array($action, ['attack', 'skill', 'ultimate'], true)) {
-            $this->applyPlayerAttack($state, $action, $events, $playerIndex, $botIndex);
+            $this->applyPlayerAttack($state, $action, $events, $playerIndex, $botIndex, $rules);
         } else {
             throw new \InvalidArgumentException('Action inconnue.');
         }
 
+        $this->advanceUltimateCooldown($state['player']['team'][$playerIndex], $action);
+
         if (!$state['bot']['team'][$botIndex]['alive']) {
-            $manaRecovered = $this->awardManaForKill($state['player']['team'][$playerIndex]);
+            $manaRecovered = $this->awardManaForKill($state['player']['team'][$playerIndex], $rules);
             $this->pushLog($state, sprintf(
                 '💀 %s (adversaire) est K.O. ! %s récupère %d mana.',
                 $state['bot']['team'][$botIndex]['nom'],
@@ -167,17 +188,17 @@ class BattleService
 
             $state['bot']['activeIndex'] = $nextBot;
             $this->pushLog($state, sprintf('➡️ L\'adversaire envoie %s dans l\'arène.', $state['bot']['team'][$nextBot]['nom']));
-            $this->finishTurn($state);
+            $this->finishTurn($state, $rules);
             $state['lastEvents'] = $events;
 
             return $state;
         }
 
-        $botAction = $this->chooseBotAction($state['bot']['team'][$botIndex]);
-        $this->applyBotAttack($state, $botAction, $events, $playerIndex, $botIndex);
+        $botAction = $this->chooseBotAction($state['bot']['team'][$botIndex], $rules);
+        $this->applyBotAttack($state, $botAction, $events, $playerIndex, $botIndex, $rules);
         if ($state['player']['team'][$playerIndex]['hp'] <= 0) {
             $state['player']['team'][$playerIndex]['alive'] = false;
-            $manaRecovered = $this->awardManaForKill($state['bot']['team'][$botIndex]);
+            $manaRecovered = $this->awardManaForKill($state['bot']['team'][$botIndex], $rules);
             $this->pushLog($state, sprintf(
                 '💀 Ton champion %s est K.O. ! %s récupère %d mana.',
                 $state['player']['team'][$playerIndex]['nom'],
@@ -198,7 +219,7 @@ class BattleService
             $this->pushLog($state, sprintf('➡️ %s prend la relève sur le terrain !', $state['player']['team'][$nextPlayer]['nom']));
         }
 
-        $this->finishTurn($state);
+        $this->finishTurn($state, $rules);
         $state['lastEvents'] = $events;
 
         return $state;
@@ -208,18 +229,32 @@ class BattleService
      * @param array<string, mixed> $state
      * @param array<int, array<string, mixed>> $events
      */
-    private function applyPlayerAttack(array &$state, string $action, array &$events, int $playerIndex, int $botIndex): void
+    private function applyPlayerAttack(
+        array &$state,
+        string $action,
+        array &$events,
+        int $playerIndex,
+        int $botIndex,
+        array $rules,
+    ): void
     {
         $player = &$state['player']['team'][$playerIndex];
         $bot = &$state['bot']['team'][$botIndex];
 
         if ($action === 'attack') {
-            [$damage, $isCrit] = $this->rollDamage($player['atk']);
+            [$damage, $isCrit] = $this->rollDamage($player['atk'], $rules);
             $label = 'attaque';
             $isUltimate = false;
         } else {
             $skillKey = $action === 'skill' ? 'basicSkill' : 'ultimate';
             $skill = $player[$skillKey];
+            $cooldownRemaining = $player['ultimateCooldownRemaining'] ?? 0;
+            if ($action === 'ultimate' && $cooldownRemaining > 0) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Ultime en recharge pendant encore %d tour(s) avec ce champion.',
+                    $cooldownRemaining,
+                ));
+            }
             if ($player['mana'] < $skill['cost']) {
                 throw new \InvalidArgumentException(sprintf(
                     'Mana insuffisant : %s coûte %d mana.',
@@ -229,8 +264,13 @@ class BattleService
             }
 
             $player['mana'] -= $skill['cost'];
-            $multiplier = $action === 'skill' ? 1.5 : 2.0;
-            [$damage, $isCrit] = $this->rollDamage((int) round($player['atk'] * $multiplier));
+            if ($action === 'ultimate') {
+                $player['ultimateCooldownRemaining'] = $rules['ultimateCooldownTurns'];
+            }
+            $damagePercent = $action === 'skill'
+                ? $rules['basicSkillDamagePercent']
+                : $rules['ultimateDamagePercent'];
+            [$damage, $isCrit] = $this->rollDamage((int) round($player['atk'] * $damagePercent / 100), $rules);
             $label = sprintf('utilise %s', $skill['name']);
             $isUltimate = $action === 'ultimate';
         }
@@ -265,21 +305,36 @@ class BattleService
      * @param array<string, mixed> $state
      * @param array<int, array<string, mixed>> $events
      */
-    private function applyBotAttack(array &$state, string $action, array &$events, int $playerIndex, int $botIndex): void
+    private function applyBotAttack(
+        array &$state,
+        string $action,
+        array &$events,
+        int $playerIndex,
+        int $botIndex,
+        array $rules,
+    ): void
     {
         $bot = &$state['bot']['team'][$botIndex];
         $player = &$state['player']['team'][$playerIndex];
 
         if ($action === 'attack') {
-            [$damage, $isCrit] = $this->rollDamage($bot['atk']);
+            [$damage, $isCrit] = $this->rollDamage($bot['atk'], $rules);
             $label = 'attaque';
             $isUltimate = false;
         } else {
             $skillKey = $action === 'skill' ? 'basicSkill' : 'ultimate';
             $skill = $bot[$skillKey];
+            if ($action === 'ultimate' && ($bot['ultimateCooldownRemaining'] ?? 0) > 0) {
+                throw new \LogicException('L’IA a tenté d’utiliser un ultime encore en recharge.');
+            }
             $bot['mana'] -= $skill['cost'];
-            $multiplier = $action === 'skill' ? 1.5 : 2.0;
-            [$damage, $isCrit] = $this->rollDamage((int) round($bot['atk'] * $multiplier));
+            if ($action === 'ultimate') {
+                $bot['ultimateCooldownRemaining'] = $rules['ultimateCooldownTurns'];
+            }
+            $damagePercent = $action === 'skill'
+                ? $rules['basicSkillDamagePercent']
+                : $rules['ultimateDamagePercent'];
+            [$damage, $isCrit] = $this->rollDamage((int) round($bot['atk'] * $damagePercent / 100), $rules);
             $label = sprintf('utilise %s', $skill['name']);
             $isUltimate = $action === 'ultimate';
         }
@@ -303,18 +358,26 @@ class BattleService
             'isUlt' => $isUltimate,
             'isCrit' => $isCrit,
         ];
+        $this->advanceUltimateCooldown($bot, $action);
     }
 
     /**
      * @param array<string, mixed> $fighter
      */
-    private function chooseBotAction(array $fighter): string
+    private function chooseBotAction(array $fighter, array $rules): string
     {
-        if ($fighter['mana'] >= $fighter['ultimate']['cost'] && random_int(1, 100) <= 25) {
+        if (
+            $fighter['mana'] >= $fighter['ultimate']['cost']
+            && ($fighter['ultimateCooldownRemaining'] ?? 0) === 0
+            && random_int(1, 100) <= $rules['botUltimateChancePercent']
+        ) {
             return 'ultimate';
         }
 
-        if ($fighter['mana'] >= $fighter['basicSkill']['cost'] && random_int(1, 100) <= 45) {
+        if (
+            $fighter['mana'] >= $fighter['basicSkill']['cost']
+            && random_int(1, 100) <= $rules['botSkillChancePercent']
+        ) {
             return 'skill';
         }
 
@@ -447,10 +510,10 @@ class BattleService
     /**
      * @param array<string, mixed> $fighter
      */
-    private function awardManaForKill(array &$fighter): int
+    private function awardManaForKill(array &$fighter, array $rules): int
     {
         $previousMana = $fighter['mana'];
-        $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + self::MANA_ON_KILL);
+        $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + $rules['manaOnKill']);
 
         return $fighter['mana'] - $previousMana;
     }
@@ -458,13 +521,13 @@ class BattleService
     /**
      * @param array<string, mixed> $state
      */
-    private function finishTurn(array &$state): void
+    private function finishTurn(array &$state, array $rules): void
     {
         foreach (['player', 'bot'] as $side) {
             $index = $state[$side]['activeIndex'];
             $fighter = &$state[$side]['team'][$index];
             if ($fighter['alive']) {
-                $regeneration = max(1, (int) ceil($fighter['maxMana'] * self::MANA_REGEN_RATE));
+                $regeneration = (int) ceil($fighter['maxMana'] * $rules['manaRegenerationPercent'] / 100);
                 $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + $regeneration);
             }
         }
@@ -473,10 +536,20 @@ class BattleService
     }
 
     /**
+     * @param array<string, mixed> $fighter
+     */
+    private function advanceUltimateCooldown(array &$fighter, string $action): void
+    {
+        if ($action !== 'ultimate' && ($fighter['ultimateCooldownRemaining'] ?? 0) > 0) {
+            $fighter['ultimateCooldownRemaining']--;
+        }
+    }
+
+    /**
      * @param Card[] $cards
      * @return array{0: array<int, array<string, mixed>>, 1: ?string}
      */
-    private function buildTeam(array $cards): array
+    private function buildTeam(array $cards, GameSettings $settings): array
     {
         $regionCounts = [];
         foreach ($cards as$card) {
@@ -486,19 +559,21 @@ class BattleService
 
         $synergyRegion = null;
         foreach ($regionCounts as $rName =>$count) {
-            if ($count >= 2) {
+            if ($count >= $settings->getSynergyMinChampionCount()) {
                 $synergyRegion =$rName;
                 break;
             }
         }
 
-        $atkMultiplier =$synergyRegion ? 1.10 : 1.0;
+        $atkMultiplier = $synergyRegion
+            ? 1 + $settings->getSynergyAttackBonusPercent() / 100
+            : 1.0;
         $team = [];
 
         foreach ($cards as$card) {
             $baseAtk =$card->getAttaque() ?? 50;
             $maxHp = ($card->getPv() ?? 100) * 3;
-            $maxMana = $card->getMana() > 0 ? $card->getMana() : 100;
+            $maxMana = $card->getMana() > 0 ? $card->getMana() : $settings->getDefaultMaxMana();
 
             $team[] = [
                 'id' => $card->getId(),
@@ -516,6 +591,7 @@ class BattleService
                 'maxMana' => $maxMana,
                 'mana' => $maxMana,
                 'shield' => 0,
+                'ultimateCooldownRemaining' => 0,
                 'manaResource' => $card->getManaResource(),
                 'basicSkill' => [
                     'name' => $card->getBasicSkillName(),
@@ -539,11 +615,15 @@ class BattleService
      *
      * @return array{0: int, 1: bool}
      */
-    private function rollDamage(int $baseDamage): array
+    private function rollDamage(int $baseDamage, array $rules): array
     {
-        $variance = random_int(92, 108) / 100;
-        $isCrit = random_int(1, 100) <= 12;
-        $damage = (int) max(1, round($baseDamage * $variance * ($isCrit ? 1.35 : 1.0)));
+        $variance = random_int(
+            $rules['damageVarianceMinPercent'],
+            $rules['damageVarianceMaxPercent'],
+        ) / 100;
+        $isCrit = random_int(1, 100) <= $rules['criticalChancePercent'];
+        $criticalMultiplier = $rules['criticalDamagePercent'] / 100;
+        $damage = (int) max(1, round($baseDamage * $variance * ($isCrit ? $criticalMultiplier : 1.0)));
 
         return [$damage,$isCrit];
     }

@@ -56,6 +56,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(CardCrudController::class, 'Cartes (Champions)', 'fa fa-id-card');
         yield MenuItem::linkTo(RegionCrudController::class, 'Régions', 'fa fa-map');
         yield MenuItem::linkTo(RarityCrudController::class, 'Raretés', 'fa fa-gem');
+        yield MenuItem::linkTo(GameSettingsCrudController::class, 'Équilibrage du jeu', 'fa fa-sliders');
 
         yield MenuItem::section('Navigation');
         yield MenuItem::linkToRoute('Retour au site', 'fa fa-arrow-left', 'app_home');

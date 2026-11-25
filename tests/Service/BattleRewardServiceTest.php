@@ -3,6 +3,7 @@
 namespace App\Tests\Service;
 
 use App\Entity\BattleMatch;
+use App\Entity\GameSettings;
 use App\Entity\User;
 use App\Service\BattleRewardService;
 use App\Tests\DatabaseTestCase;
@@ -40,12 +41,27 @@ final class BattleRewardServiceTest extends DatabaseTestCase
         self::assertSame(200, $user->getPieces());
     }
 
+    public function testVictoryRewardUsesCurrentAdminSettings(): void
+    {
+        $user = $this->createUser();
+        $settings = $this->entityManager->find(GameSettings::class, GameSettings::ID);
+        $settings->setBossVictoryReward(120);
+        $this->entityManager->flush();
+
+        $service = self::getContainer()->get(BattleRewardService::class);
+        $matchId = $service->start($user, 'Boss');
+
+        self::assertSame(120, $service->complete($matchId, $user, 'victory'));
+        self::assertSame(320, $user->getPieces());
+    }
+
     private function createUser(): User
     {
         $user = (new User())
             ->setEmail('test@example.com')
             ->setUsername('TestUser')
-            ->setPassword('not-a-real-password');
+            ->setPassword('not-a-real-password')
+            ->setPieces(200);
 
         $this->entityManager->persist($user);
         $this->entityManager->flush();

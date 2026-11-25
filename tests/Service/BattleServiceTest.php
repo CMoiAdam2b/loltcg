@@ -5,10 +5,12 @@ namespace App\Tests\Service;
 use App\Entity\BotDeck;
 use App\Entity\Card;
 use App\Entity\Deck;
+use App\Entity\GameSettings;
 use App\Entity\Potion;
 use App\Entity\Rarity;
 use App\Entity\Region;
 use App\Repository\CardRepository;
+use App\Repository\GameSettingsRepository;
 use App\Service\BattleService;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +27,18 @@ final class BattleServiceTest extends TestCase
         self::assertSame(80, $state['player']['team'][0]['mana']);
         self::assertGreaterThan($baseAttack, $state['lastEvents'][0]['damage']);
         self::assertSame('Q de test', $state['player']['team'][0]['basicSkill']['name']);
+    }
+
+    public function testCombatUsesConfiguredSkillDamagePercent(): void
+    {
+        $settings = (new GameSettings())->setBasicSkillDamagePercent(300);
+        [$service, $deck, $botDeck] = $this->createBattle($settings);
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $baseAttack = $state['player']['team'][0]['atk'];
+
+        $state = $service->executePlayerAction($state, 'skill');
+
+        self::assertGreaterThan($baseAttack * 2, $state['lastEvents'][0]['damage']);
     }
 
     public function testSkillCannotBeCastWithoutEnoughMana(): void
@@ -47,6 +61,78 @@ final class BattleServiceTest extends TestCase
 
         self::assertSame(50, $state['player']['team'][0]['mana']);
         self::assertGreaterThan((int) round($baseAttack * 1.5), $state['lastEvents'][0]['damage']);
+        self::assertSame(3, $state['player']['team'][0]['ultimateCooldownRemaining']);
+    }
+
+    public function testUltimateCooldownAdvancesOnlyOnThatChampionsTurns(): void
+    {
+        $settings = (new GameSettings())
+            ->setBotUltimateChancePercent(0)
+            ->setBotSkillChancePercent(0);
+        [$service, $deck, $botDeck] = $this->createBattle($settings);
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+
+        $state = $service->executePlayerAction($state, 'ultimate');
+        self::assertSame(3, $state['player']['team'][0]['ultimateCooldownRemaining']);
+
+        $state = $service->executePlayerAction($state, 'switch', 1);
+        $state = $service->executePlayerAction($state, 'ultimate');
+        self::assertTrue($state['lastEvents'][0]['isUlt']);
+        self::assertSame(3, $state['player']['team'][0]['ultimateCooldownRemaining']);
+        self::assertSame(3, $state['player']['team'][1]['ultimateCooldownRemaining']);
+
+        $state = $service->executePlayerAction($state, 'attack');
+        $state = $service->executePlayerAction($state, 'attack');
+        self::assertSame(1, $state['player']['team'][1]['ultimateCooldownRemaining']);
+
+        $state = $service->executePlayerAction($state, 'switch', 0);
+        $state['player']['team'][0]['mana'] = 100;
+        self::assertSame(3, $state['player']['team'][0]['ultimateCooldownRemaining']);
+
+        try {
+            $service->executePlayerAction($state, 'ultimate');
+            self::fail('L’ultime doit rester en recharge pendant les tours joués avec un autre champion.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame(
+                'Ultime en recharge pendant encore 3 tour(s) avec ce champion.',
+                $exception->getMessage(),
+            );
+        }
+    }
+
+    public function testUltimateBecomesAvailableAfterThreeTurnsWithTheSameChampion(): void
+    {
+        $settings = (new GameSettings())
+            ->setBotUltimateChancePercent(0)
+            ->setBotSkillChancePercent(0);
+        [$service, $deck, $botDeck] = $this->createBattle($settings);
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+
+        $state = $service->executePlayerAction($state, 'ultimate');
+        foreach ([2, 1, 0] as $expectedCooldown) {
+            $state = $service->executePlayerAction($state, 'attack');
+            self::assertSame($expectedCooldown, $state['player']['team'][0]['ultimateCooldownRemaining']);
+        }
+
+        $state = $service->executePlayerAction($state, 'ultimate');
+
+        self::assertTrue($state['lastEvents'][0]['isUlt']);
+        self::assertSame(3, $state['player']['team'][0]['ultimateCooldownRemaining']);
+    }
+
+    public function testBotDoesNotUseUltimateWhileItIsOnCooldown(): void
+    {
+        $settings = (new GameSettings())
+            ->setBotUltimateChancePercent(100)
+            ->setBotSkillChancePercent(0);
+        [$service, $deck, $botDeck] = $this->createBattle($settings);
+        $state = $service->createBattleState($deck, botDeck: $botDeck);
+        $state['bot']['team'][0]['ultimateCooldownRemaining'] = 1;
+
+        $state = $service->executePlayerAction($state, 'attack');
+
+        self::assertFalse($state['lastEvents'][1]['isUlt']);
+        self::assertSame(0, $state['bot']['team'][0]['ultimateCooldownRemaining']);
     }
 
     public function testSwitchingChampionDoesNotTriggerBotActionOrAdvanceTurn(): void
@@ -120,9 +206,11 @@ final class BattleServiceTest extends TestCase
     /**
      * @return array{BattleService, Deck, BotDeck}
      */
-    private function createBattle(): array
+    private function createBattle(?GameSettings $settings = null): array
     {
-        $service = new BattleService($this->createStub(CardRepository::class));
+        $settingsRepository = $this->createStub(GameSettingsRepository::class);
+        $settingsRepository->method('getCurrent')->willReturn($settings ?? new GameSettings());
+        $service = new BattleService($this->createStub(CardRepository::class), $settingsRepository);
         $region = (new Region())->setNom('Test')->setSlug('test')->setCouleurHex('#123456');
         $rarity = (new Rarity())->setNom('Commune')->setOrdre(1)->setTauxDrop(100)->setCouleurHex('#123456');
         $deck = (new Deck())->setNom('Joueur');

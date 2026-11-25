@@ -266,16 +266,18 @@
             botTeamNameEl.textContent = state.bot.name;
 
             if (state.player.synergy) {
-                playerSynergyEl.textContent = `⚡ ${state.player.synergy} (+10% ATK)`;
+                playerSynergyEl.textContent = `⚡ ${state.player.synergy} (+${state.combatRules.synergyAttackBonusPercent}% ATK)`;
                 playerSynergyEl.hidden = false;
             }
             if (state.bot.synergy) {
-                botSynergyEl.textContent = `⚡ ${state.bot.synergy} (+10% ATK)`;
+                botSynergyEl.textContent = `⚡ ${state.bot.synergy} (+${state.combatRules.synergyAttackBonusPercent}% ATK)`;
                 botSynergyEl.hidden = false;
             }
 
             const activePlayer = state.player.team[state.player.activeIndex];
             const activeBot = state.bot.team[state.bot.activeIndex];
+            const ultimateCooldownRemaining = activePlayer.ultimateCooldownRemaining || 0;
+            const ultimateOnCooldown = ultimateCooldownRemaining > 0;
 
             playerActiveSlot.innerHTML = renderActiveCard(activePlayer, 'TON CHAMPION');
             botActiveSlot.innerHTML = renderActiveCard(activeBot, 'ADVERSAIRE');
@@ -287,14 +289,23 @@
             const canPlay = state.status === 'ongoing' && !isBusy;
             btnAttack.disabled = !canPlay;
             btnSkill.disabled = !canPlay || activePlayer.mana < activePlayer.basicSkill.cost;
-            btnUlt.disabled = !canPlay || activePlayer.mana < activePlayer.ultimate.cost;
-            btnUlt.classList.toggle('is-ready', activePlayer.mana >= activePlayer.ultimate.cost && canPlay);
+            btnUlt.disabled = !canPlay || activePlayer.mana < activePlayer.ultimate.cost || ultimateOnCooldown;
+            btnUlt.classList.toggle(
+                'is-ready',
+                activePlayer.mana >= activePlayer.ultimate.cost && canPlay && !ultimateOnCooldown,
+            );
             renderPotionActions(Array.isArray(state.inventory) ? state.inventory : [], activePlayer, canPlay);
             document.getElementById('btn-skill-name').textContent = `🌀 ${activePlayer.basicSkill.name} (Q)`;
-            document.getElementById('btn-skill-detail').textContent = `${activePlayer.basicSkill.cost} mana · dégâts x1,5`;
+            const skillMultiplier = (state.combatRules.basicSkillDamagePercent / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+            document.getElementById('btn-skill-detail').textContent = `${activePlayer.basicSkill.cost} mana · dégâts x${skillMultiplier}`;
             btnSkillInfo.setAttribute('aria-label', `Afficher la description de ${activePlayer.basicSkill.name}`);
             document.getElementById('btn-ultimate-name').textContent = `🔥 ${activePlayer.ultimate.name} (R)`;
-            document.getElementById('btn-ultimate-detail').textContent = `${activePlayer.ultimate.cost} mana · dégâts x2`;
+            const ultimateMultiplier = (state.combatRules.ultimateDamagePercent / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+            const cooldownMessage = ultimateOnCooldown
+                ? ` · recharge : ${ultimateCooldownRemaining} tour(s) avec ce champion`
+                : '';
+            document.getElementById('btn-ultimate-detail').textContent
+                = `${activePlayer.ultimate.cost} mana · dégâts x${ultimateMultiplier}${cooldownMessage}`;
             btnUltInfo.setAttribute('aria-label', `Afficher la description de ${activePlayer.ultimate.name}`);
 
             // Journal de combat

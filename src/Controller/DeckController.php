@@ -6,6 +6,7 @@ use App\Entity\Deck;
 use App\Entity\User;
 use App\Repository\CardRepository;
 use App\Repository\DeckRepository;
+use App\Repository\GameSettingsRepository;
 use App\Repository\RegionRepository;
 use App\Repository\UserCardRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -23,15 +24,19 @@ final class DeckController extends AbstractController
     public function index(
         DeckRepository $deckRepository,
         UserCardRepository $userCardRepository,
+        GameSettingsRepository $gameSettingsRepository,
     ): Response {
         /** @var User $user */
         $user = $this->getUser();
         $decks = $deckRepository->findBy(['user' => $user], ['createdAt' => 'DESC']);
         $ownedCount = count($userCardRepository->findOwnedCardQuantities($user));
+        $settings = $gameSettingsRepository->getCurrent();
 
         return $this->render('deck/index.html.twig', [
             'decks' => $decks,
             'ownedCount' => $ownedCount,
+            'synergyBonusPercent' => $settings->getSynergyAttackBonusPercent(),
+            'synergyMinChampionCount' => $settings->getSynergyMinChampionCount(),
         ]);
     }
 
@@ -41,6 +46,7 @@ final class DeckController extends AbstractController
         UserCardRepository $userCardRepository,
         CardRepository $cardRepository,
         RegionRepository $regionRepository,
+        GameSettingsRepository $gameSettingsRepository,
         EntityManagerInterface $entityManager,
     ): Response {
         /** @var User $user */
@@ -55,6 +61,7 @@ final class DeckController extends AbstractController
             $userCardRepository,
             $cardRepository,
             $regionRepository,
+            $gameSettingsRepository,
             $entityManager,
             isNew: true
         );
@@ -67,6 +74,7 @@ final class DeckController extends AbstractController
         UserCardRepository $userCardRepository,
         CardRepository $cardRepository,
         RegionRepository $regionRepository,
+        GameSettingsRepository $gameSettingsRepository,
         EntityManagerInterface $entityManager,
     ): Response {
         /** @var User $user */
@@ -82,6 +90,7 @@ final class DeckController extends AbstractController
             $userCardRepository,
             $cardRepository,
             $regionRepository,
+            $gameSettingsRepository,
             $entityManager,
             isNew: false
         );
@@ -113,6 +122,7 @@ final class DeckController extends AbstractController
         UserCardRepository $userCardRepository,
         CardRepository $cardRepository,
         RegionRepository $regionRepository,
+        GameSettingsRepository $gameSettingsRepository,
         EntityManagerInterface $entityManager,
         bool $isNew,
     ): Response {
@@ -173,6 +183,7 @@ final class DeckController extends AbstractController
         foreach ($deck->getCards() as $c) {
             $selectedIds[] = $c->getId();
         }
+        $settings = $gameSettingsRepository->getCurrent();
 
         return $this->render('deck/form.html.twig', [
             'deck' => $deck,
@@ -181,6 +192,8 @@ final class DeckController extends AbstractController
             'regions' => $regions,
             'selectedIds' => $selectedIds,
             'error' => $error,
+            'synergyBonusPercent' => $settings->getSynergyAttackBonusPercent(),
+            'synergyMinChampionCount' => $settings->getSynergyMinChampionCount(),
         ]);
     }
 }

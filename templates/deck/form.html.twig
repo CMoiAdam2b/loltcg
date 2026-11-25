@@ -41,7 +41,7 @@
                     <div class="deck-workbench__status">
                         <span id="deck-count-label" class="deck-count-pill">0 / 4 champions</span>
                         <span id="deck-synergy-preview" class="deck-synergy-badge deck-synergy-badge--none">
-                            Astuce : 2+ champions d'une région = +10% ATK
+                            Astuce : réunis {{ synergyMinChampionCount }} champions d'une région pour activer la synergie
                         </span>
                     </div>
 
@@ -140,6 +140,8 @@
         const hiddenInputs = document.getElementById('deck-hidden-inputs');
         const countLabel = document.getElementById('deck-count-label');
         const synergyPreview = document.getElementById('deck-synergy-preview');
+        const synergyMinChampionCount = {{ synergyMinChampionCount }};
+        const synergyBonusPercent = {{ synergyBonusPercent }};
         const submitBtn = document.getElementById('deck-submit-btn');
 
         const selected = [];
@@ -230,12 +232,12 @@
             submitBtn.disabled = selected.length !== 4;
 
             // Prévisualisation de la synergie régionale
-            const matchedRegion = Object.keys(regionCounts).find((r) => regionCounts[r] >= 2);
+            const matchedRegion = Object.keys(regionCounts).find((r) => regionCounts[r] >= synergyMinChampionCount);
             if (matchedRegion) {
-                synergyPreview.textContent = `⚡ Synergie ${matchedRegion} active (+10% ATK)`;
+                synergyPreview.textContent = `⚡ Synergie ${matchedRegion} active (+${synergyBonusPercent}% ATK)`;
                 synergyPreview.classList.remove('deck-synergy-badge--none');
             } else {
-                synergyPreview.textContent = 'Astuce : 2+ champions d\'une région = +10% ATK';
+                synergyPreview.textContent = `Astuce : réunis ${synergyMinChampionCount} champions d'une région pour activer la synergie`;
                 synergyPreview.classList.add('deck-synergy-badge--none');
             }
         };

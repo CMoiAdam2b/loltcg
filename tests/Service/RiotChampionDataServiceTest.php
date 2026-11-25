@@ -4,6 +4,7 @@ namespace App\Tests\Service;
 
 use App\Entity\Card;
 use App\Repository\CardRepository;
+use App\Repository\GameSettingsRepository;
 use App\Service\RiotChampionDataService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -18,6 +19,7 @@ final class RiotChampionDataServiceTest extends TestCase
             new MockHttpClient([new MockResponse('{}')]),
             $this->createStub(CardRepository::class),
             $this->createStub(EntityManagerInterface::class),
+            $this->createGameSettingsRepository(),
             '16.23.1',
         );
         $card = new Card();
@@ -50,6 +52,7 @@ final class RiotChampionDataServiceTest extends TestCase
             new MockHttpClient([new MockResponse('{}')]),
             $this->createStub(CardRepository::class),
             $this->createStub(EntityManagerInterface::class),
+            $this->createGameSettingsRepository(),
             '16.23.1',
         );
         $card = new Card();
@@ -68,5 +71,13 @@ final class RiotChampionDataServiceTest extends TestCase
 
         self::assertSame(20, $card->getBasicSkillCost());
         self::assertSame(50, $card->getUltimateCost());
+    }
+
+    private function createGameSettingsRepository(): GameSettingsRepository
+    {
+        $repository = $this->createStub(GameSettingsRepository::class);
+        $repository->method('getCurrent')->willReturn(new \App\Entity\GameSettings());
+
+        return $repository;
     }
 }
