@@ -5,6 +5,7 @@ namespace App\Repository;
 use App\Entity\User;
 use App\Entity\UserCard;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -13,78 +14,64 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class UserCardRepository extends ServiceEntityRepository
 {
-    public function paginateByUserWithFilters(User $user, ?string $regionSlug, int $page, int $pageSize): Paginator
+    public function __construct(ManagerRegistry $registry)
     {
-        $qb = $this->createQueryBuilder('uc')
-            ->innerJoin('uc.card', 'c')->addSelect('c')
-            ->innerJoin('c.rarity', 'ra')->addSelect('ra')
-            ->innerJoin('c.region', 're')->addSelect('re')
-            ->andWhere('uc.user = :user')
-            ->setParameter('user', $user)
-            ->orderBy('ra.ordre', 'ASC')
-            ->addOrderBy('c.nom', 'ASC');
-
-        if ($regionSlug !== null) {
-            $qb->andWhere('re.slug = :slug')
-                ->setParameter('slug', $regionSlug);
-        }
-
-        $query = $qb->getQuery()
-            ->setFirstResult(($page - 1) * $pageSize)
-            ->setMaxResults($pageSize);
-
-        return new Paginator($query);
+        parent::__construct($registry, UserCard::class);
     }
 
     /**
- * Retourne la collection du joueur triée de Commune à Mythique, avec filtre optionnel par région.
- *
- * @return UserCard[]
- */
-public function findByUserWithFilters(User $user, ?string $regionSlug = null): array
-{
-    $qb = $this->createQueryBuilder('uc')
-        ->innerJoin('uc.card', 'c')->addSelect('c')
-        ->innerJoin('c.rarity', 'ra')->addSelect('ra')
-        ->innerJoin('c.region', 're')->addSelect('re')
-        ->andWhere('uc.user = :user')
-        ->setParameter('user', $user)
-        ->orderBy('ra.ordre', 'ASC')
-        ->addOrderBy('c.nom', 'ASC');
+     * Collection paginée du joueur, triée de Commune à Mythique, avec filtre optionnel par région.
+     *
+     * @return Paginator<UserCard>
+     */
+    public function paginateByUserWithFilters(User $user, ?string $regionSlug, int $page, int $pageSize): Paginator
+    {
+        $query = $this->createOwnedCardsQueryBuilder($user, $regionSlug)
+            ->getQuery()
+            ->setFirstResult((max(1, $page) - 1) * $pageSize)
+            ->setMaxResults($pageSize);
 
-    if ($regionSlug) {
-        $qb->andWhere('re.slug = :slug')
-           ->setParameter('slug', $regionSlug);
+        // Toutes les jointures sont de type *to-one* : pas besoin du mode fetchJoinCollection.
+        return new Paginator($query, false);
     }
 
-    return $qb->getQuery()->getResult();
-}
+    /**
+     * Retourne la collection du joueur triée de Commune à Mythique, avec filtre optionnel par région.
+     *
+     * @return list<UserCard>
+     */
+    public function findByUserWithFilters(User $user, ?string $regionSlug = null): array
+    {
+        return $this->createOwnedCardsQueryBuilder($user, $regionSlug)
+            ->getQuery()
+            ->getResult();
+    }
 
-/**
- * Retourne un tableau [cardId => quantite] des cartes possédées par le joueur.
- *
- * @return array<int, int>
- */
+    /**
+     * Retourne un tableau [cardId => quantité] des cartes possédées par le joueur.
+     *
+     * @param list<int>|null $cardIds Restreint le résultat à ces cartes (liste vide : aucun résultat).
+     *
+     * @return array<int, int>
+     */
     public function findOwnedCardQuantities(User $user, ?array $cardIds = null): array
     {
+        if ($cardIds === []) {
+            return [];
+        }
+
         $qb = $this->createQueryBuilder('uc')
             ->select('IDENTITY(uc.card) AS cardId, uc.quantite')
             ->andWhere('uc.user = :user')
             ->setParameter('user', $user);
 
         if ($cardIds !== null) {
-            if ($cardIds === []) {
-                return [];
-            }
-
             $qb->andWhere('IDENTITY(uc.card) IN (:cardIds)')
                 ->setParameter('cardIds', $cardIds);
         }
 
-        $rows = $qb->getQuery()->getArrayResult();
-
         $map = [];
-        foreach ($rows as $row) {
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
             $cardId = (int) $row['cardId'];
             $map[$cardId] = ($map[$cardId] ?? 0) + (int) $row['quantite'];
         }
@@ -101,34 +88,24 @@ public function findByUserWithFilters(User $user, ?string $regionSlug = null): a
             ->getQuery()
             ->getSingleScalarResult();
     }
-    
-public function __construct(ManagerRegistry $registry)
+
+    private function createOwnedCardsQueryBuilder(User $user, ?string $regionSlug): QueryBuilder
     {
-        parent::__construct($registry, UserCard::class);
+        $qb = $this->createQueryBuilder('uc')
+            ->innerJoin('uc.card', 'c')->addSelect('c')
+            ->innerJoin('c.rarity', 'ra')->addSelect('ra')
+            ->innerJoin('c.region', 're')->addSelect('re')
+            ->andWhere('uc.user = :user')
+            ->setParameter('user', $user)
+            ->orderBy('ra.ordre', 'ASC')
+            ->addOrderBy('c.nom', 'ASC')
+            ->addOrderBy('c.id', 'ASC');
+
+        if ($regionSlug !== null && $regionSlug !== '') {
+            $qb->andWhere('re.slug = :slug')
+                ->setParameter('slug', $regionSlug);
+        }
+
+        return $qb;
     }
-
-//    /**
-//     * @return UserCard[] Returns an array of UserCard objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('u.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?UserCard
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
 }

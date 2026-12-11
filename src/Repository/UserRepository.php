@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
@@ -34,51 +35,31 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
     }
 
     /**
- * @return User[]
- */
-public function findOnlineUsers(int $limit = 50): array
-{
-    return $this->createQueryBuilder('u')
-        ->andWhere('u.lastActivityAt >= :limit')
-        ->setParameter('limit', new \DateTimeImmutable('-5 minutes'))
-        ->orderBy('u.lastActivityAt', 'DESC')
-        ->setMaxResults($limit)
-        ->getQuery()
-        ->getResult();
-}
+     * Joueurs actifs pendant la fenêtre User::ONLINE_WINDOW, du plus récent au plus ancien.
+     *
+     * @return list<User>
+     */
+    public function findOnlineUsers(int $limit = 50): array
+    {
+        return $this->createOnlineQueryBuilder()
+            ->orderBy('u.lastActivityAt', 'DESC')
+            ->setMaxResults(max(1, $limit))
+            ->getQuery()
+            ->getResult();
+    }
 
-public function countOnlineUsers(): int
-{
-    return (int) $this->createQueryBuilder('u')
-        ->select('COUNT(u.id)')
-        ->andWhere('u.lastActivityAt >= :limit')
-        ->setParameter('limit', new \DateTimeImmutable('-5 minutes'))
-        ->getQuery()
-        ->getSingleScalarResult();
-}
+    public function countOnlineUsers(): int
+    {
+        return (int) $this->createOnlineQueryBuilder()
+            ->select('COUNT(u.id)')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
 
-//    /**
-//     * @return User[] Returns an array of User objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('u.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?User
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    private function createOnlineQueryBuilder(): QueryBuilder
+    {
+        return $this->createQueryBuilder('u')
+            ->andWhere('u.lastActivityAt >= :since')
+            ->setParameter('since', new \DateTimeImmutable(User::ONLINE_WINDOW));
+    }
 }

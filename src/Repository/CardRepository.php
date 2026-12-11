@@ -14,6 +14,19 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class CardRepository extends ServiceEntityRepository
 {
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Card::class);
+    }
+
+    /**
+     * Catalogue paginé, filtrable par région et par statut de possession.
+     *
+     * Le filtre « owned » / « missing » n'est appliqué que pour un joueur connecté :
+     * sans utilisateur, il est ignoré et toutes les cartes sont retournées.
+     *
+     * @return Paginator<Card>
+     */
     public function paginateCatalogue(
         ?string $regionSlug,
         int $page,
@@ -25,9 +38,10 @@ class CardRepository extends ServiceEntityRepository
             ->innerJoin('c.rarity', 'ra')->addSelect('ra')
             ->innerJoin('c.region', 're')->addSelect('re')
             ->orderBy('ra.ordre', 'ASC')
-            ->addOrderBy('c.nom', 'ASC');
+            ->addOrderBy('c.nom', 'ASC')
+            ->addOrderBy('c.id', 'ASC');
 
-        if ($regionSlug !== null) {
+        if ($regionSlug !== null && $regionSlug !== '') {
             $qb->andWhere('re.slug = :slug')
                 ->setParameter('slug', $regionSlug);
         }
@@ -45,39 +59,10 @@ class CardRepository extends ServiceEntityRepository
         }
 
         $query = $qb->getQuery()
-            ->setFirstResult(($page - 1) * $pageSize)
+            ->setFirstResult((max(1, $page) - 1) * $pageSize)
             ->setMaxResults($pageSize);
 
-        return new Paginator($query);
+        // Toutes les jointures sont de type *to-one* : pas besoin du mode fetchJoinCollection.
+        return new Paginator($query, false);
     }
-
-    public function __construct(ManagerRegistry $registry)
-    {
-        parent::__construct($registry, Card::class);
-    }
-
-//    /**
-//     * @return Card[] Returns an array of Card objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('c')
-//            ->andWhere('c.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('c.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?Card
-//    {
-//        return $this->createQueryBuilder('c')
-//            ->andWhere('c.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
 }
