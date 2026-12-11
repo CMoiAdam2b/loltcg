@@ -6,6 +6,7 @@ use App\Entity\Deck;
 use App\Entity\Potion;
 use App\Entity\User;
 use App\Repository\BotDeckRepository;
+use App\Repository\CardRepository;
 use App\Repository\PotionRepository;
 use App\Repository\RegionRepository;
 use App\Service\BattleRewardService;
@@ -31,6 +32,7 @@ final class BattleController extends AbstractController
         Deck $deck,
         RegionRepository $regionRepository,
         BotDeckRepository $botDeckRepository,
+        CardRepository $cardRepository,
     ): Response {
         $this->assertOwnsDeck($deck, $this->currentUser());
 
@@ -38,6 +40,7 @@ final class BattleController extends AbstractController
             'deck' => $deck,
             'regions' => $regionRepository->findBy([], ['nom' => 'ASC']),
             'botDecks' => $botDeckRepository->findBy(['estActif' => true], ['nom' => 'ASC']),
+            'totalCards' => $cardRepository->count([]),
         ]);
     }
 
