@@ -13,10 +13,17 @@
         </header>
 
         {% if error %}
-            <div class="lol-alert-error">{{ error }}</div>
+            <div class="lol-alert-error" role="alert">{{ error }}</div>
         {% endif %}
 
-        <form method="post" id="deck-builder-form" class="deck-builder" data-selected-ids="{{ selectedIds|json_encode|e('html_attr') }}">
+        <form
+            method="post"
+            id="deck-builder-form"
+            class="deck-builder"
+            data-selected-ids="{{ selectedIds|json_encode|e('html_attr') }}"
+            data-synergy-min-count="{{ synergyMinChampionCount }}"
+            data-synergy-bonus="{{ synergyBonusPercent }}"
+        >
             <input type="hidden" name="_token" value="{{ csrf_token('deck_form') }}">
             <div id="deck-hidden-inputs"></div>
 
@@ -80,6 +87,10 @@
                     {% set card = uc.card %}
                     <article
                         class="tcg-grid-card deck-pickable"
+                        tabindex="0"
+                        role="button"
+                        aria-pressed="false"
+                        aria-label="Sélectionner {{ card.nom }}, rareté {{ card.rarity.nom }}"
                         data-card-id="{{ card.id }}"
                         data-card-name="{{ card.nom }}"
                         data-card-img="{{ card.image }}"
@@ -111,156 +122,154 @@
         </form>
     </main>
 
+    {% include '_partials/safe_html_helpers.html.twig' %}
+
     <script>
-(() => {
-    const initDeckBuilder = () => {
-        const form = document.getElementById('deck-builder-form');
-        if (!form || form.dataset.initialized === 'true') return;
-        form.dataset.initialized = 'true';
+        (() => {
+            const initDeckBuilder = () => {
+                const form = document.getElementById('deck-builder-form');
+                if (!form || form.dataset.initialized === 'true') return;
+                form.dataset.initialized = 'true';
 
-        const preselected = JSON.parse(form.dataset.selectedIds);
-        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-        })[char]);
-        const safeImageUrl = (value) => {
-            try {
-                const url = new URL(value, window.location.origin);
-                return ['http:', 'https:'].includes(url.protocol) ? escapeHtml(url.href) : '';
-            } catch {
-                return '';
-            }
-        };
-        const safeColor = (value) => /^#[0-9a-f]{6}$/i.test(value) ? value : '#9CA3AF';
-        const cardEls = Array.from(document.querySelectorAll('.deck-pickable'));
-        const slotsContainer = document.getElementById('deck-slots-preview');
-        const hiddenInputs = document.getElementById('deck-hidden-inputs');
-        const countLabel = document.getElementById('deck-count-label');
-        const synergyPreview = document.getElementById('deck-synergy-preview');
-        const synergyMinChampionCount = {{ synergyMinChampionCount }};
-        const synergyBonusPercent = {{ synergyBonusPercent }};
-        const submitBtn = document.getElementById('deck-submit-btn');
+                const { escapeHtml, safeImageUrl, safeColor } = window.LolTcgSafe;
 
-        const selected = [];
-        const cardById = new Map();
+                const preselected = JSON.parse(form.dataset.selectedIds);
+                const synergyMinChampionCount = parseInt(form.dataset.synergyMinCount, 10);
+                const synergyBonusPercent = parseInt(form.dataset.synergyBonus, 10);
 
-        cardEls.forEach((el) => {
-            const data = {
-                id: parseInt(el.dataset.cardId, 10),
-                name: el.dataset.cardName,
-                img: el.dataset.cardImg,
-                atk: el.dataset.cardAtk,
-                pv: el.dataset.cardPv,
-                regionName: el.dataset.cardRegionName,
-                rarityColor: el.dataset.cardRarityColor,
-                el,
-            };
-            cardById.set(data.id, data);
+                const cardEls = Array.from(document.querySelectorAll('.deck-pickable'));
+                const slotsContainer = document.getElementById('deck-slots-preview');
+                const hiddenInputs = document.getElementById('deck-hidden-inputs');
+                const countLabel = document.getElementById('deck-count-label');
+                const synergyPreview = document.getElementById('deck-synergy-preview');
+                const submitBtn = document.getElementById('deck-submit-btn');
 
-            el.addEventListener('click', () => toggleCard(data.id));
-        });
+                const selected = [];
+                const cardById = new Map();
 
-        preselected.forEach((id) => {
-            if (cardById.has(id) && selected.length < 4) {
-                selected.push(id);
-            }
-        });
+                const renderState = () => {
+                    // Met à jour l'état visuel des cartes de la grille
+                    cardEls.forEach((el) => {
+                        const isSelected = selected.includes(parseInt(el.dataset.cardId, 10));
+                        el.classList.toggle('is-selected', isSelected);
+                        el.setAttribute('aria-pressed', String(isSelected));
+                    });
 
-        const toggleCard = (id) => {
-            const idx = selected.indexOf(id);
-            if (idx !== -1) {
-                selected.splice(idx, 1);
-            } else {
-                if (selected.length >= 4) return;
-                selected.push(id);
-            }
-            renderState();
-        };
+                    // Reconstruit les 4 emplacements du haut et les inputs cachés
+                    slotsContainer.innerHTML = '';
+                    hiddenInputs.innerHTML = '';
+                    const regionCounts = {};
 
-        const renderState = () => {
-            // Met à jour l'état visuel des cartes de la grille
-            cardEls.forEach((el) => {
-                const id = parseInt(el.dataset.cardId, 10);
-                el.classList.toggle('is-selected', selected.includes(id));
-            });
+                    for (let i = 0; i < 4; i++) {
+                        const cardId = selected[i];
 
-            // Reconstruit les 4 emplacements du haut et les inputs cachés
-            slotsContainer.innerHTML = '';
-            hiddenInputs.innerHTML = '';
-            const regionCounts = {};
+                        if (cardId && cardById.has(cardId)) {
+                            const card = cardById.get(cardId);
+                            regionCounts[card.regionName] = (regionCounts[card.regionName] || 0) + 1;
 
-            for (let i = 0; i < 4; i++) {
-                const cardId = selected[i];
-                if (cardId && cardById.has(cardId)) {
-                    const card = cardById.get(cardId);
-                    regionCounts[card.regionName] = (regionCounts[card.regionName] || 0) + 1;
+                            const input = document.createElement('input');
+                            input.type = 'hidden';
+                            input.name = 'cards[]';
+                            input.value = card.id;
+                            hiddenInputs.appendChild(input);
 
-                    const input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = 'cards[]';
-                    input.value = card.id;
-                    hiddenInputs.appendChild(input);
+                            const slot = document.createElement('div');
+                            slot.className = 'deck-slot deck-slot--filled';
+                            slot.style.setProperty('--rarity-color', safeColor(card.rarityColor));
+                            slot.title = 'Cliquer pour retirer';
+                            slot.innerHTML = `
+                                <img src="${safeImageUrl(card.img)}" alt="${escapeHtml(card.name)}">
+                                <div class="deck-slot__meta">
+                                    <strong>${escapeHtml(card.name)}</strong>
+                                    <span>${escapeHtml(card.atk)} ATK · ${escapeHtml(card.pv)} PV</span>
+                                </div>
+                                <span class="deck-slot__remove">&times;</span>
+                            `;
+                            slot.addEventListener('click', () => toggleCard(card.id));
+                            slotsContainer.appendChild(slot);
+                        } else {
+                            const emptySlot = document.createElement('div');
+                            emptySlot.className = 'deck-slot deck-slot--empty';
+                            emptySlot.textContent = `Champion ${i + 1}`;
+                            slotsContainer.appendChild(emptySlot);
+                        }
+                    }
 
-                    const slot = document.createElement('div');
-                    slot.className = 'deck-slot deck-slot--filled';
-                    slot.style.setProperty('--rarity-color', safeColor(card.rarityColor));
-                    slot.title = 'Cliquer pour retirer';
-                    slot.innerHTML = `
-                        <img src="${safeImageUrl(card.img)}" alt="${escapeHtml(card.name)}">
-                        <div class="deck-slot__meta">
-                            <strong>${escapeHtml(card.name)}</strong>
-                            <span>${escapeHtml(card.atk)} ATK · ${escapeHtml(card.pv)} PV</span>
-                        </div>
-                        <span class="deck-slot__remove">&times;</span>
-                    `;
-                    slot.addEventListener('click', () => toggleCard(card.id));
-                    slotsContainer.appendChild(slot);
-                } else {
-                    const emptySlot = document.createElement('div');
-                    emptySlot.className = 'deck-slot deck-slot--empty';
-                    emptySlot.textContent = `Champion ${i + 1}`;
-                    slotsContainer.appendChild(emptySlot);
-                }
-            }
+                    // Compteur & bouton de validation
+                    countLabel.textContent = `${selected.length} / 4 champions`;
+                    countLabel.classList.toggle('is-ready', selected.length === 4);
+                    submitBtn.disabled = selected.length !== 4;
 
-            // Compteur & bouton de validation
-            countLabel.textContent = `${selected.length} / 4 champions`;
-            countLabel.classList.toggle('is-ready', selected.length === 4);
-            submitBtn.disabled = selected.length !== 4;
+                    // Prévisualisation de la synergie régionale
+                    const matchedRegion = Object.keys(regionCounts)
+                        .find((region) => regionCounts[region] >= synergyMinChampionCount);
 
-            // Prévisualisation de la synergie régionale
-            const matchedRegion = Object.keys(regionCounts).find((r) => regionCounts[r] >= synergyMinChampionCount);
-            if (matchedRegion) {
-                synergyPreview.textContent = `⚡ Synergie ${matchedRegion} active (+${synergyBonusPercent}% ATK)`;
-                synergyPreview.classList.remove('deck-synergy-badge--none');
-            } else {
-                synergyPreview.textContent = `Astuce : réunis ${synergyMinChampionCount} champions d'une région pour activer la synergie`;
-                synergyPreview.classList.add('deck-synergy-badge--none');
-            }
-        };
+                    if (matchedRegion) {
+                        synergyPreview.textContent = `⚡ Synergie ${matchedRegion} active (+${synergyBonusPercent}% ATK)`;
+                        synergyPreview.classList.remove('deck-synergy-badge--none');
+                    } else {
+                        synergyPreview.textContent = `Astuce : réunis ${synergyMinChampionCount} champions d'une région pour activer la synergie`;
+                        synergyPreview.classList.add('deck-synergy-badge--none');
+                    }
+                };
 
-        // Filtres par région instantanés côté client
-        const filterBtns = document.querySelectorAll('#builder-region-filters [data-filter-region]');
-        filterBtns.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                filterBtns.forEach((b) => b.classList.remove('is-active'));
-                btn.classList.add('is-active');
-                const target = btn.dataset.filterRegion;
+                const toggleCard = (id) => {
+                    const idx = selected.indexOf(id);
+                    if (idx !== -1) {
+                        selected.splice(idx, 1);
+                    } else {
+                        if (selected.length >= 4) return;
+                        selected.push(id);
+                    }
+                    renderState();
+                };
 
                 cardEls.forEach((el) => {
-                    el.style.display = (target === 'all' || el.dataset.cardRegionSlug === target) ? '' : 'none';
+                    const data = {
+                        id: parseInt(el.dataset.cardId, 10),
+                        name: el.dataset.cardName,
+                        img: el.dataset.cardImg,
+                        atk: el.dataset.cardAtk,
+                        pv: el.dataset.cardPv,
+                        regionName: el.dataset.cardRegionName,
+                        rarityColor: el.dataset.cardRarityColor,
+                    };
+                    cardById.set(data.id, data);
+
+                    el.addEventListener('click', () => toggleCard(data.id));
+                    el.addEventListener('keydown', (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleCard(data.id);
+                        }
+                    });
                 });
-            });
-        });
 
-        renderState();
-    };
+                preselected.forEach((id) => {
+                    if (cardById.has(id) && selected.length < 4) {
+                        selected.push(id);
+                    }
+                });
 
-    document.addEventListener('DOMContentLoaded', initDeckBuilder);
-    document.addEventListener('turbo:load', initDeckBuilder);
-})();
-</script>
+                // Filtres par région instantanés côté client
+                const filterBtns = document.querySelectorAll('#builder-region-filters [data-filter-region]');
+                filterBtns.forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        filterBtns.forEach((other) => other.classList.remove('is-active'));
+                        btn.classList.add('is-active');
+                        const target = btn.dataset.filterRegion;
+
+                        cardEls.forEach((el) => {
+                            el.style.display = (target === 'all' || el.dataset.cardRegionSlug === target) ? '' : 'none';
+                        });
+                    });
+                });
+
+                renderState();
+            };
+
+            document.addEventListener('DOMContentLoaded', initDeckBuilder);
+            document.addEventListener('turbo:load', initDeckBuilder);
+        })();
+    </script>
 {% endblock %}

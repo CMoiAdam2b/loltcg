@@ -59,33 +59,7 @@
         {% else %}
             <div class="cards-grid">
                 {% for uc in userCards %}
-                    {% set card = uc.card %}
-                    <article
-                        class="tcg-grid-card {{ card.rarity.ordre >= 3 ? 'tcg-grid-card--holographic' : '' }}"
-                        style="--rarity-color: {{ card.rarity.couleurHex }};"
-                        tabindex="0"
-                        role="button"
-                        aria-haspopup="dialog"
-                        data-card-preview
-                        aria-label="Agrandir {{ card.nom }}, rareté {{ card.rarity.nom }}"
-                    >
-                        <span class="tcg-grid-card__qty">x{{ uc.quantite }}</span>
-                        <span class="tcg-grid-card__region" style="--region-color: {{ card.region.couleurHex }};">
-                            {{ card.region.nom }}
-                        </span>
-
-                        <img src="{{ card.image }}" alt="{{ card.nom }}" loading="lazy">
-
-                        <div class="tcg-card__info">
-                            <span class="tcg-card__rarity">{{ card.rarity.nom }}</span>
-                            <div class="tcg-card__name">{{ card.nom }}</div>
-                            <div class="tcg-card__title">{{ card.titre }}</div>
-                            <div class="tcg-card__stats">
-                                <span>ATK {{ card.attaque ?? '-' }}</span>
-                                <span>PV {{ card.pv ?? '-' }}</span>
-                            </div>
-                        </div>
-                    </article>
+                    {% include 'collection/_card_tile.html.twig' with {card: uc.card, qty: uc.quantite} only %}
                 {% endfor %}
             </div>
         {% endif %}

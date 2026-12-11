@@ -70,42 +70,11 @@
         {% else %}
             <div class="cards-grid">
                 {% for card in cards %}
-                    {% set qty = ownedQuantities[card.id] ?? 0 %}
-                    {% set isLocked = app.user and qty == 0 %}
-
-                    <article
-                        class="tcg-grid-card {{ isLocked ? 'tcg-grid-card--locked' : '' }} {{ card.rarity.ordre >= 3 ? 'tcg-grid-card--holographic' : '' }}"
-                        style="--rarity-color: {{ card.rarity.couleurHex }};"
-                        tabindex="0"
-                        role="button"
-                        aria-haspopup="dialog"
-                        data-card-preview
-                        aria-label="Agrandir {{ card.nom }}, rareté {{ card.rarity.nom }}"
-                    >
-                        {% if app.user %}
-                            {% if qty > 0 %}
-                                <span class="tcg-grid-card__qty">x{{ qty }}</span>
-                            {% else %}
-                                <span class="tcg-grid-card__lock">Non obtenue</span>
-                            {% endif %}
-                        {% endif %}
-
-                        <span class="tcg-grid-card__region" style="--region-color: {{ card.region.couleurHex }};">
-                            {{ card.region.nom }}
-                        </span>
-
-                        <img src="{{ card.image }}" alt="{{ card.nom }}" loading="lazy">
-
-                        <div class="tcg-card__info">
-                            <span class="tcg-card__rarity">{{ card.rarity.nom }}</span>
-                            <div class="tcg-card__name">{{ card.nom }}</div>
-                            <div class="tcg-card__title">{{ card.titre }}</div>
-                            <div class="tcg-card__stats">
-                                <span>ATK {{ card.attaque ?? '-' }}</span>
-                                <span>PV {{ card.pv ?? '-' }}</span>
-                            </div>
-                        </div>
-                    </article>
+                    {# qty = null pour un visiteur : pas de badge ni de carte verrouillée #}
+                    {% include 'collection/_card_tile.html.twig' with {
+                        card: card,
+                        qty: app.user ? (ownedQuantities[card.id] ?? 0) : null,
+                    } only %}
                 {% endfor %}
             </div>
         {% endif %}

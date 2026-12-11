@@ -1,0 +1,26 @@
+{# Helpers JS d'échappement partagés par les scripts intégrés (arène, deck builder). #}
+<script>
+    window.LolTcgSafe = window.LolTcgSafe || (() => {
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        })[char]);
+
+        const safeImageUrl = (value) => {
+            try {
+                const url = new URL(value, window.location.origin);
+
+                return ['http:', 'https:'].includes(url.protocol) ? escapeHtml(url.href) : '';
+            } catch {
+                return '';
+            }
+        };
+
+        const safeColor = (value) => /^#[0-9a-f]{6}$/i.test(value) ? value : '#9CA3AF';
+
+        return { escapeHtml, safeImageUrl, safeColor };
+    })();
+</script>

@@ -3,6 +3,8 @@
 {% block title %}Choisir un adversaire — Runeterra TCG{% endblock %}
 
 {% block body %}
+    {% set startToken = csrf_token('battle_start_' ~ deck.id) %}
+
     <main class="collection-page">
         <header class="collection-header">
             <div>
@@ -30,7 +32,7 @@
             <div class="opponent-grid">
                 {% for botDeck in botDecks %}
                     <form method="post" action="{{ path('app_battle_start', {id: deck.id}) }}" class="opponent-card" style="--opp-color: var(--lol-gold);">
-                        <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ deck.id) }}">
+                        <input type="hidden" name="_token" value="{{ startToken }}">
                         <input type="hidden" name="bot_deck" value="{{ botDeck.id }}">
                         <div>
                             <span class="opponent-card__tag">{{ botDeck.difficulte }}</span>
@@ -50,12 +52,12 @@
         <div class="opponent-grid">
             {# Bot Aléatoire #}
             <form method="post" action="{{ path('app_battle_start', {id: deck.id}) }}" class="opponent-card opponent-card--random">
-                <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ deck.id) }}">
+                <input type="hidden" name="_token" value="{{ startToken }}">
                 <input type="hidden" name="bot_region" value="">
                 <div>
                     <span class="opponent-card__tag">Runeterra</span>
                     <h3>Équipe Aléatoire</h3>
-                    <p>4 champions tirés au hasard parmi les 173 du jeu.</p>
+                    <p>4 champions tirés au hasard parmi les {{ totalCards }} du jeu.</p>
                 </div>
                 <button type="submit" class="lol-btn lol-btn--open" style="width: 100%; padding: 0.7rem;">
                     Lancer le combat
@@ -65,7 +67,7 @@
             {# Bots thématiques par région #}
             {% for region in regions %}
                 <form method="post" action="{{ path('app_battle_start', {id: deck.id}) }}" class="opponent-card" style="--opp-color: {{ region.couleurHex }};">
-                    <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ deck.id) }}">
+                    <input type="hidden" name="_token" value="{{ startToken }}">
                     <input type="hidden" name="bot_region" value="{{ region.id }}">
                     <div>
                         <span class="opponent-card__tag">Escouade Régionale</span>

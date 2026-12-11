@@ -3,6 +3,13 @@
 {% block title %}Boutique de potions — Runeterra TCG{% endblock %}
 
 {% block body %}
+    {% set icons = {
+        health: '♥',
+        mana: '✦',
+        shield: '🛡',
+        damage: '⚔',
+    } %}
+
     <main class="potion-shop">
         <header class="potion-shop__header">
             <p class="potion-shop__eyebrow">Prépare ton équipe</p>
@@ -13,13 +20,10 @@
 
         <section class="potion-shop__grid" aria-label="Potions disponibles">
             {% for potion in potions %}
-                {% set icon = potion.effectType == 'health'
-                    ? '♥'
-                    : (potion.effectType == 'mana'
-                        ? '✦'
-                        : (potion.effectType == 'shield' ? '🛡' : '⚔')) %}
                 <article class="potion-shop__card">
-                    <span class="potion-shop__icon" aria-hidden="true">{{ icon }}</span>
+                    <span class="potion-shop__icon potion-shop__icon--{{ potion.effectType }}" aria-hidden="true">
+                        {{ icons[potion.effectType] ?? '🧪' }}
+                    </span>
                     <h2>{{ potion.name }}</h2>
                     {% if potion.description %}
                         <p>{{ potion.description }}</p>

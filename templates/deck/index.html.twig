@@ -50,7 +50,7 @@
                             <div>
                                 <h2 class="deck-card__title">{{ deck.nom }}</h2>
                                 {% if synergyRegion %}
-                                    <span class="deck-synergy-badge">⚡ Synergie {{ synergyRegion }} (+{{ synergyBonusPercent }} % ATK)</span>
+                                    <span class="deck-synergy-badge" role="status">⚡ Synergie {{ synergyRegion }} (+{{ synergyBonusPercent }} % ATK)</span>
                                 {% else %}
                                     <span class="deck-synergy-badge deck-synergy-badge--none">Aucune synergie régionale</span>
                                 {% endif %}
@@ -70,7 +70,6 @@
                         </div>
 
                         <div class="deck-card__actions">
-                            {# Ce bouton sera relié à l'arène à l'étape 6B #}
                             <a href="{{ path('app_battle_prepare', {id: deck.id}) }}" class="lol-btn lol-btn--open deck-btn-fight">
                                 ⚔️ Combattre
                             </a>
