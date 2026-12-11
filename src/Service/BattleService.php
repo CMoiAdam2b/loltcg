@@ -24,42 +24,52 @@ class BattleService
      * @return array<string, mixed>
      */
     public function createBattleState(Deck $playerDeck, ?Region $botRegion = null, ?BotDeck $botDeck = null): array
-    { 
+    {
         $settings = $this->gameSettingsRepository->getCurrent();
         $playerCards = $playerDeck->getCards()->toArray();
         if (count($playerCards) !== 4) {
             throw new \InvalidArgumentException('Ton deck doit contenir exactement 4 champions.');
         }
 
-    if ($botDeck !== null && count($botDeck->getCards()) === 4) {
-        $botCards = $botDeck->getCards()->toArray();
-        $botName = sprintf('%s [%s]', $botDeck->getNom(), $botDeck->getDifficulte());
-        $botRegion = null;
-    } else {
-        $pool = $botRegion
-            ? $this->cardRepository->findBy(['region' => $botRegion])
-            : $this->cardRepository->findAll();
-
-        if (count($pool) < 4) {
-            $pool = $this->cardRepository->findAll();
+        if ($botDeck !== null && count($botDeck->getCards()) === 4) {
+            $botCards = $botDeck->getCards()->toArray();
+            $botName = sprintf('%s [%s]', $botDeck->getNom(), $botDeck->getDifficulte());
             $botRegion = null;
+        } else {
+            $pool = $botRegion
+                ? $this->cardRepository->findBy(['region' => $botRegion])
+                : $this->cardRepository->findAll();
+
+            if (count($pool) < 4) {
+                $pool = $this->cardRepository->findAll();
+                $botRegion = null;
+            }
+
+            shuffle($pool);
+            $botCards = array_slice($pool, 0, 4);
+            $botName = $botRegion ? 'Escouade ' . $botRegion->getNom() : 'Bot Runeterra (Aléatoire)';
         }
 
-        shuffle($pool);
-        $botCards = array_slice($pool, 0, 4);
-        $botName = $botRegion ? 'Escouade ' . $botRegion->getNom() : 'Bot Runeterra (Aléatoire)';
-    }
-
-        [$playerTeam,$playerSynergy] = $this->buildTeam($playerCards, $settings);
-        [$botTeam,$botSynergy] = $this->buildTeam($botCards, $settings);
+        [$playerTeam, $playerSynergy] = $this->buildTeam($playerCards, $settings);
+        [$botTeam, $botSynergy] = $this->buildTeam($botCards, $settings);
 
         $initialLogs = [
-            sprintf('⚔️ Le combat commence : %s vs %s !', $playerDeck->getNom(),$botName),
+            sprintf('⚔️ Le combat commence : %s vs %s !', $playerDeck->getNom(), $botName),
         ];
 
-        if ($playerSynergy) {$initialLogs[] = sprintf('⚡ Ta synergie %s est active (+%d%% ATK).', $playerSynergy, $settings->getSynergyAttackBonusPercent());
+        if ($playerSynergy) {
+            $initialLogs[] = sprintf(
+                '⚡ Ta synergie %s est active (+%d%% ATK).',
+                $playerSynergy,
+                $settings->getSynergyAttackBonusPercent(),
+            );
         }
-        if ($botSynergy) {$initialLogs[] = sprintf('⚡ L\'adversaire active la synergie %s (+%d%% ATK).', $botSynergy, $settings->getSynergyAttackBonusPercent());
+        if ($botSynergy) {
+            $initialLogs[] = sprintf(
+                '⚡ L\'adversaire active la synergie %s (+%d%% ATK).',
+                $botSynergy,
+                $settings->getSynergyAttackBonusPercent(),
+            );
         }
 
         return [
@@ -82,7 +92,7 @@ class BattleService
             ],
             'log' => $initialLogs,
             'lastEvents' => [],
-            'botDeckId' => $botDeck?->getId()
+            'botDeckId' => $botDeck?->getId(),
         ];
     }
 
@@ -90,6 +100,7 @@ class BattleService
      * Exécute l'action du joueur puis la riposte du Bot.
      *
      * @param array<string, mixed> $state
+     *
      * @return array<string, mixed>
      */
     public function executePlayerAction(
@@ -97,8 +108,7 @@ class BattleService
         string $action,
         ?int $targetIndex = null,
         ?Potion $potion = null,
-    ): array
-    {
+    ): array {
         if (($state['status'] ?? '') !== 'ongoing') {
             return $state;
         }
@@ -106,18 +116,6 @@ class BattleService
         $rules = $state['combatRules'] ?? $this->gameSettingsRepository->getCurrent()->toCombatRules();
         $rules['ultimateCooldownTurns'] ??= 3;
         $state['combatRules'] = $rules;
-        foreach (['player', 'bot'] as $side) {
-            foreach ($state[$side]['team'] as &$fighter) {
-                if (!isset($fighter['ultimateCooldownRemaining'])) {
-                    $fighter['ultimateCooldownRemaining'] = max(
-                        0,
-                        ($fighter['ultimateAvailableTurn'] ?? $state['turn']) - $state['turn'],
-                    );
-                }
-                unset($fighter['ultimateAvailableTurn']);
-            }
-            unset($fighter);
-        }
 
         $events = [];
         $playerIndex = $state['player']['activeIndex'];
@@ -187,7 +185,10 @@ class BattleService
             }
 
             $state['bot']['activeIndex'] = $nextBot;
-            $this->pushLog($state, sprintf('➡️ L\'adversaire envoie %s dans l\'arène.', $state['bot']['team'][$nextBot]['nom']));
+            $this->pushLog($state, sprintf(
+                '➡️ L\'adversaire envoie %s dans l\'arène.',
+                $state['bot']['team'][$nextBot]['nom'],
+            ));
             $this->finishTurn($state, $rules);
             $state['lastEvents'] = $events;
 
@@ -216,7 +217,10 @@ class BattleService
             }
 
             $state['player']['activeIndex'] = $nextPlayer;
-            $this->pushLog($state, sprintf('➡️ %s prend la relève sur le terrain !', $state['player']['team'][$nextPlayer]['nom']));
+            $this->pushLog($state, sprintf(
+                '➡️ %s prend la relève sur le terrain !',
+                $state['player']['team'][$nextPlayer]['nom'],
+            ));
         }
 
         $this->finishTurn($state, $rules);
@@ -227,7 +231,8 @@ class BattleService
 
     /**
      * @param array<string, mixed> $state
-     * @param array<int, array<string, mixed>> $events
+     * @param list<array<string, mixed>> $events
+     * @param array<string, int> $rules
      */
     private function applyPlayerAttack(
         array &$state,
@@ -236,8 +241,7 @@ class BattleService
         int $playerIndex,
         int $botIndex,
         array $rules,
-    ): void
-    {
+    ): void {
         $player = &$state['player']['team'][$playerIndex];
         $bot = &$state['bot']['team'][$botIndex];
 
@@ -303,7 +307,8 @@ class BattleService
 
     /**
      * @param array<string, mixed> $state
-     * @param array<int, array<string, mixed>> $events
+     * @param list<array<string, mixed>> $events
+     * @param array<string, int> $rules
      */
     private function applyBotAttack(
         array &$state,
@@ -312,8 +317,7 @@ class BattleService
         int $playerIndex,
         int $botIndex,
         array $rules,
-    ): void
-    {
+    ): void {
         $bot = &$state['bot']['team'][$botIndex];
         $player = &$state['player']['team'][$playerIndex];
 
@@ -363,6 +367,7 @@ class BattleService
 
     /**
      * @param array<string, mixed> $fighter
+     * @param array<string, int> $rules
      */
     private function chooseBotAction(array $fighter, array $rules): string
     {
@@ -385,7 +390,8 @@ class BattleService
     }
 
     /**
-     * @param array<string, mixed> $fighter
+     * @param array<string, mixed> $state
+     * @param list<array<string, mixed>> $events
      */
     private function applyPotion(
         array &$state,
@@ -393,8 +399,7 @@ class BattleService
         array &$events,
         int $playerIndex,
         int $botIndex,
-    ): void
-    {
+    ): void {
         $percentage = $potion->getEffectPercent();
         if ($percentage < 1 || $percentage > 100) {
             throw new \InvalidArgumentException('Le pourcentage de cette potion est invalide.');
@@ -495,6 +500,7 @@ class BattleService
 
     /**
      * @param array<string, mixed> $fighter
+     *
      * @return array{0: int, 1: int}
      */
     private function dealDamage(array &$fighter, int $damage): array
@@ -509,6 +515,7 @@ class BattleService
 
     /**
      * @param array<string, mixed> $fighter
+     * @param array<string, int> $rules
      */
     private function awardManaForKill(array &$fighter, array $rules): int
     {
@@ -520,6 +527,7 @@ class BattleService
 
     /**
      * @param array<string, mixed> $state
+     * @param array<string, int> $rules
      */
     private function finishTurn(array &$state, array $rules): void
     {
@@ -530,9 +538,10 @@ class BattleService
                 $regeneration = (int) ceil($fighter['maxMana'] * $rules['manaRegenerationPercent'] / 100);
                 $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + $regeneration);
             }
+            unset($fighter);
         }
 
-        $state['turn']++;
+        ++$state['turn'];
     }
 
     /**
@@ -541,26 +550,27 @@ class BattleService
     private function advanceUltimateCooldown(array &$fighter, string $action): void
     {
         if ($action !== 'ultimate' && ($fighter['ultimateCooldownRemaining'] ?? 0) > 0) {
-            $fighter['ultimateCooldownRemaining']--;
+            --$fighter['ultimateCooldownRemaining'];
         }
     }
 
     /**
      * @param Card[] $cards
-     * @return array{0: array<int, array<string, mixed>>, 1: ?string}
+     *
+     * @return array{0: list<array<string, mixed>>, 1: ?string}
      */
     private function buildTeam(array $cards, GameSettings $settings): array
     {
         $regionCounts = [];
-        foreach ($cards as$card) {
-            $rName =$card->getRegion()->getNom();
-            $regionCounts[$rName] = ($regionCounts[$rName] ?? 0) + 1;
+        foreach ($cards as $card) {
+            $regionName = $card->getRegion()->getNom();
+            $regionCounts[$regionName] = ($regionCounts[$regionName] ?? 0) + 1;
         }
 
         $synergyRegion = null;
-        foreach ($regionCounts as $rName =>$count) {
+        foreach ($regionCounts as $regionName => $count) {
             if ($count >= $settings->getSynergyMinChampionCount()) {
-                $synergyRegion =$rName;
+                $synergyRegion = $regionName;
                 break;
             }
         }
@@ -570,8 +580,8 @@ class BattleService
             : 1.0;
         $team = [];
 
-        foreach ($cards as$card) {
-            $baseAtk =$card->getAttaque() ?? 50;
+        foreach ($cards as $card) {
+            $baseAtk = $card->getAttaque() ?? 50;
             $maxHp = ($card->getPv() ?? 100) * 3;
             $maxMana = $card->getMana() > 0 ? $card->getMana() : $settings->getDefaultMaxMana();
 
@@ -607,33 +617,36 @@ class BattleService
             ];
         }
 
-        return [$team,$synergyRegion];
+        return [$team, $synergyRegion];
     }
 
     /**
-     * Variation légère (±8 %) et 12 % de chance de coup critique (x1.35).
+     * Variation de dégâts et coup critique selon les règles configurées en base.
+     *
+     * @param array<string, int> $rules
      *
      * @return array{0: int, 1: bool}
      */
     private function rollDamage(int $baseDamage, array $rules): array
     {
-        $variance = random_int(
-            $rules['damageVarianceMinPercent'],
-            $rules['damageVarianceMaxPercent'],
-        ) / 100;
+        // Bornes ordonnées : évite une ValueError si l'admin inverse min et max.
+        $minVariance = min($rules['damageVarianceMinPercent'], $rules['damageVarianceMaxPercent']);
+        $maxVariance = max($rules['damageVarianceMinPercent'], $rules['damageVarianceMaxPercent']);
+
+        $variance = random_int($minVariance, $maxVariance) / 100;
         $isCrit = random_int(1, 100) <= $rules['criticalChancePercent'];
         $criticalMultiplier = $rules['criticalDamagePercent'] / 100;
         $damage = (int) max(1, round($baseDamage * $variance * ($isCrit ? $criticalMultiplier : 1.0)));
 
-        return [$damage,$isCrit];
+        return [$damage, $isCrit];
     }
 
     /**
-     * @param array<int, array<string, mixed>> $team
+     * @param list<array<string, mixed>> $team
      */
     private function findNextAliveIndex(array $team): ?int
     {
-        foreach ($team as $index =>$fighter) {
+        foreach ($team as $index => $fighter) {
             if ($fighter['alive']) {
                 return $index;
             }
@@ -645,9 +658,9 @@ class BattleService
     /**
      * @param array<string, mixed> $state
      */
-    private function pushLog(array &$state, string$message): void
+    private function pushLog(array &$state, string $message): void
     {
-        array_unshift($state['log'],$message);
+        array_unshift($state['log'], $message);
         $state['log'] = array_slice($state['log'], 0, 14);
     }
 }

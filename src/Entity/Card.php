@@ -69,10 +69,12 @@ class Card
 
     #[ORM\ManyToOne(inversedBy: 'cards')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Assert\NotNull(message: 'La région est obligatoire.')]
     private ?Region $region = null;
 
     #[ORM\ManyToOne(inversedBy: 'cards')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Assert\NotNull(message: 'La rareté est obligatoire.')]
     private ?Rarity $rarity = null;
 
     public function getId(): ?int
@@ -273,7 +275,7 @@ class Card
     }
 
     public function __toString(): string
-{
-    return sprintf('%s (%s — %s)', $this->nom, $this->rarity?->getNom() ?? '', $this->region?->getNom() ?? '');
-}
+    {
+        return sprintf('%s (%s — %s)', $this->nom, $this->rarity?->getNom() ?? '', $this->region?->getNom() ?? '');
+    }
 }

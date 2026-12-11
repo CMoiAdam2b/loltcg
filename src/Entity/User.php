@@ -17,6 +17,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[UniqueEntity(fields: ['username'], message: 'Ce pseudo est déjà utilisé.')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    /** Fenêtre pendant laquelle un joueur est considéré « en ligne ». */
+    public const ONLINE_WINDOW = '-5 minutes';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -25,6 +28,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 180)]
     #[Assert\NotBlank(message: 'L\'adresse email est obligatoire.')]
     #[Assert\Email(message: 'Adresse email invalide.')]
+    #[Assert\Length(max: 180, maxMessage: 'L\'adresse email ne peut pas dépasser {{ limit }} caractères.')]
     private ?string $email = null;
 
     /**
@@ -54,6 +58,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastActivityAt = null;
+
     /**
      * @var Collection<int, UserCard>
      */
@@ -65,9 +72,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     #[ORM\OneToMany(targetEntity: Deck::class, mappedBy: 'user', orphanRemoval: true)]
     private Collection $decks;
-
-    #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $lastActivityAt = null;
 
     public function __construct()
     {
@@ -105,6 +109,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     /**
      * @see UserInterface
+     *
+     * @return list<string>
      */
     public function getRoles(): array
     {
@@ -112,7 +118,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         // guarantee every user at least has ROLE_USER
         $roles[] = 'ROLE_USER';
 
-        return array_unique($roles);
+        return array_values(array_unique($roles));
     }
 
     /**
@@ -142,12 +148,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     /**
      * Ensure the session doesn't contain actual password hashes by CRC32C-hashing them, as supported since Symfony 7.3.
+     *
+     * @return array<string, mixed>
      */
     public function __serialize(): array
     {
         $data = (array) $this;
-        $data["\0" . self::class . "\0password"] = hash('crc32c', $this->password);
-        
+        $data["\0" . self::class . "\0password"] = hash('crc32c', (string) $this->password);
+
         return $data;
     }
 
@@ -197,6 +205,27 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->createdAt = $createdAt;
 
         return $this;
+    }
+
+    public function getLastActivityAt(): ?\DateTimeImmutable
+    {
+        return $this->lastActivityAt;
+    }
+
+    public function setLastActivityAt(?\DateTimeImmutable $lastActivityAt): static
+    {
+        $this->lastActivityAt = $lastActivityAt;
+
+        return $this;
+    }
+
+    public function isOnline(): bool
+    {
+        if ($this->lastActivityAt === null) {
+            return false;
+        }
+
+        return $this->lastActivityAt > new \DateTimeImmutable(self::ONLINE_WINDOW);
     }
 
     /**
@@ -259,29 +288,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    public function getLastActivityAt(): ?\DateTimeImmutable
+    public function __toString(): string
     {
-        return $this->lastActivityAt;
+        return $this->username ?? $this->email ?? '';
     }
-
-    public function setLastActivityAt(?\DateTimeImmutable $lastActivityAt): static
-    {
-        $this->lastActivityAt = $lastActivityAt;
-
-        return $this;
-    }
-
-    public function isOnline(): bool
-{
-    if ($this->lastActivityAt === null) {
-        return false;
-    }
-
-    return $this->lastActivityAt > new \DateTimeImmutable('-5 minutes');
-}
-
-public function __toString(): string
-{
-    return $this->username ?? $this->email ?? '';
-}
 }

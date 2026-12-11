@@ -130,7 +130,7 @@ class Rarity
     }
 
     public function __toString(): string
-{
-    return $this->nom ?? '';
-}
+    {
+        return $this->nom ?? '';
+    }
 }

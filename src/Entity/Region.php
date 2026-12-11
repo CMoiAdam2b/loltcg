@@ -25,6 +25,10 @@ class Region
     #[ORM\Column(length: 100, unique: true)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 100)]
+    #[Assert\Regex(
+        pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/',
+        message: 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.',
+    )]
     private ?string $slug = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -182,7 +186,7 @@ class Region
     }
 
     public function __toString(): string
-{
-    return $this->nom ?? '';
-}
+    {
+        return $this->nom ?? '';
+    }
 }
