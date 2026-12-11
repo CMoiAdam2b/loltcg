@@ -5,26 +5,22 @@ namespace App\EventSubscriber;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 
-class UserActivitySubscriber implements EventSubscriberInterface
+final class UserActivitySubscriber
 {
+    /** Intervalle minimal entre deux écritures de la dernière activité. */
+    private const UPDATE_THRESHOLD = '-1 minute';
+
     public function __construct(
-        private Security $security,
-        private EntityManagerInterface $entityManager,
+        private readonly Security $security,
+        private readonly EntityManagerInterface $entityManager,
     ) {}
 
-    public static function getSubscribedEvents(): array
-    {
-        return [
-            KernelEvents::CONTROLLER => 'onKernelController',
-            LogoutEvent::class => 'onLogout',
-        ];
-    }
-
+    #[AsEventListener(event: KernelEvents::CONTROLLER)]
     public function onKernelController(ControllerEvent $event): void
     {
         if (!$event->isMainRequest()) {
@@ -39,13 +35,13 @@ class UserActivitySubscriber implements EventSubscriberInterface
         $now = new \DateTimeImmutable();
         $last = $user->getLastActivityAt();
 
-        // Met à jour au maximum toutes les 60 secondes
-        if ($last === null || $last < $now->modify('-1 minute')) {
+        if ($last === null || $last < $now->modify(self::UPDATE_THRESHOLD)) {
             $user->setLastActivityAt($now);
             $this->entityManager->flush();
         }
     }
 
+    #[AsEventListener(event: LogoutEvent::class)]
     public function onLogout(LogoutEvent $event): void
     {
         $user = $event->getToken()?->getUser();
