@@ -11,7 +11,7 @@ use App\Entity\Region;
 use App\Repository\CardRepository;
 use App\Repository\GameSettingsRepository;
 
-class BattleService
+final readonly class BattleService
 {
     public function __construct(
         private CardRepository $cardRepository,

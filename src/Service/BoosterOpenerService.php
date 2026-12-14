@@ -15,7 +15,7 @@ use App\Repository\UserCardRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
-class BoosterOpenerService
+final readonly class BoosterOpenerService
 {
     public function __construct(
         private CardRepository $cardRepository,

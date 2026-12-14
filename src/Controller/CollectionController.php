@@ -24,7 +24,7 @@ final class CollectionController extends AbstractController
     ): Response {
         /** @var User $user */
         $user = $this->getUser();
-        $regionSlug = $request->query->get('region') ?: null;
+        $regionSlug = $request->query->getString('region') ?: null;
         $requestedPage = max(1, $request->query->getInt('page', 1));
         $currentPage = $requestedPage;
 
@@ -61,8 +61,8 @@ final class CollectionController extends AbstractController
         RegionRepository $regionRepository,
         UserCardRepository $userCardRepository,
     ): Response {
-        $regionSlug = $request->query->get('region') ?: null;
-        $status = $request->query->get('status') ?: 'all'; // all | owned | missing
+        $regionSlug = $request->query->getString('region') ?: null;
+        $status = $request->query->getString('status') ?: 'all'; // all | owned | missing
         if (!in_array($status, ['all', 'owned', 'missing'], true)) {
             $status = 'all';
         }

@@ -34,22 +34,21 @@ final class ShopController extends AbstractController
         Request $request,
         PotionRepository $potionRepository,
         PotionShopService $potionShopService,
-    ): Response
-    {
+    ): Response {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         $potion = $potionRepository->findOneBy(['id' => $id, 'active' => true]);
         if ($potion === null) {
             throw $this->createNotFoundException('Cette potion n’existe plus ou n’est plus disponible.');
         }
 
-        if (!$this->isCsrfTokenValid('buy_potion_' . $id, $request->request->get('_token'))) {
+        if (!$this->isCsrfTokenValid('buy_potion_' . $id, $request->request->getString('_token'))) {
             $this->addFlash('error', 'Jeton de sécurité invalide.');
 
             return $this->redirectToRoute('app_shop');
-        }
-
-        $user = $this->getUser();
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
         }
 
         try {

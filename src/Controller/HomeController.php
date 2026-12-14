@@ -37,7 +37,7 @@ final class HomeController extends AbstractController
             return $this->json(['error' => 'Veuillez vous connecter pour ouvrir un booster.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        if (!$this->isCsrfTokenValid('open_booster', $request->headers->get('X-CSRF-TOKEN'))) {
+        if (!$this->isCsrfTokenValid('open_booster', (string) $request->headers->get('X-CSRF-TOKEN'))) {
             return $this->json(['error' => 'Jeton de sécurité invalide.'], Response::HTTP_FORBIDDEN);
         }
 

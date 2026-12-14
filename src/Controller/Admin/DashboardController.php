@@ -2,7 +2,6 @@
 
 namespace App\Controller\Admin;
 
-
 use App\Repository\BoosterRepository;
 use App\Repository\BotDeckRepository;
 use App\Repository\CardRepository;
@@ -12,15 +11,17 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Dashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[AdminDashboard(routePath: '/admin', routeName: 'admin')]
+#[IsGranted('ROLE_ADMIN')]
 class DashboardController extends AbstractDashboardController
 {
     public function __construct(
-        private UserRepository $userRepository,
-        private BoosterRepository $boosterRepository,
-        private BotDeckRepository $botDeckRepository,
-        private CardRepository $cardRepository,
+        private readonly UserRepository $userRepository,
+        private readonly BoosterRepository $boosterRepository,
+        private readonly BotDeckRepository $botDeckRepository,
+        private readonly CardRepository $cardRepository,
     ) {}
 
     public function index(): Response

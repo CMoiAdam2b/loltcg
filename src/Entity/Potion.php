@@ -134,6 +134,7 @@ class Potion
             self::EFFECT_MANA => 'Restaure le mana',
             self::EFFECT_SHIELD => 'Ajoute un bouclier',
             self::EFFECT_DAMAGE => 'Inflige des dégâts',
+            default => 'Effet inconnu',
         };
     }
 }

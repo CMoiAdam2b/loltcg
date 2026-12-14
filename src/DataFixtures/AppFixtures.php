@@ -20,6 +20,7 @@ class AppFixtures extends Fixture
 
     public function load(ObjectManager $manager): void
     {
+        // 1. PARAMÈTRES DU JEU ET POTIONS DE BASE
         if ($manager->getRepository(GameSettings::class)->find(GameSettings::ID) === null) {
             $manager->persist(new GameSettings());
         }
@@ -196,6 +197,8 @@ class AppFixtures extends Fixture
     /**
      * Correspondance officielle Data Dragon ID => slug de région.
      * Les champions absents ou tout récents tombent automatiquement dans "runeterra".
+     *
+     * @return array<string, string>
      */
     private function getChampionRegionMap(): array
     {
