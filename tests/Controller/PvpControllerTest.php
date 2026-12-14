@@ -72,6 +72,23 @@ final class PvpControllerTest extends WebTestCase
         self::assertSame(1, $this->entityManager->getRepository(PvpMatch::class)->count([]));
     }
 
+    public function testWaitingPrivateRoomHasNoProgressBarAndCancellationShowsDeletionFlash(): void
+    {
+        [$alice, $aliceDeck] = $this->createPlayer('alice', attack: 100, health: 100);
+        $this->createRoomOverHttp($alice, $aliceDeck);
+
+        $crawler = $this->client->request('GET', '/pvp');
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $crawler->filter('#pvp-waiting-bar')->count());
+
+        $form = $crawler->filter('form[action*="/cancel"]')->form();
+        $this->client->submit($form);
+        self::assertResponseRedirects('/pvp');
+
+        $crawler = $this->client->followRedirect();
+        self::assertStringContainsString('Partie supprimée.', $crawler->text());
+    }
+
     public function testPlayerCannotActOutsideTheirTurn(): void
     {
         [$alice, $aliceDeck] = $this->createPlayer('alice', attack: 100, health: 100);

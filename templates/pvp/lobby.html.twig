@@ -38,9 +38,6 @@
                 {% else %}
                     <p class="collection-subtitle">Cette ancienne partie n'a pas de code. Annule-la puis crée une nouvelle partie.</p>
                 {% endif %}
-                <div class="collection-progress-track" style="width: 100%;">
-                    <div class="collection-progress-fill" id="pvp-waiting-bar" style="width: 15%;"></div>
-                </div>
                 <form method="post" action="{{ path('app_pvp_cancel', {id: activeMatch.id}) }}">
                     <input type="hidden" name="_token" value="{{ csrf_token('pvp_cancel_' ~ activeMatch.id) }}">
                     <button type="submit" class="lol-btn lol-btn--danger">Annuler la partie</button>
@@ -123,10 +120,8 @@
                 const stateUrl = panel.dataset.stateUrl;
                 const arenaUrl = panel.dataset.arenaUrl;
                 const statusEl = document.getElementById('pvp-waiting-status');
-                const barEl = document.getElementById('pvp-waiting-bar');
                 const codeEl = document.getElementById('pvp-invite-code');
                 const copyButton = document.getElementById('pvp-copy-code');
-                let ticks = 0;
                 let timer = null;
 
                 if (copyButton && codeEl) {
@@ -141,9 +136,6 @@
                 }
 
                 const poll = async () => {
-                    ticks += 1;
-                    barEl.style.width = `${15 + ((ticks * 12) % 85)}%`;
-
                     try {
                         const res = await fetch(stateUrl, { headers: { Accept: 'application/json' } });
                         if (!res.ok) return;

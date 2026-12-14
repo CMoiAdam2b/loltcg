@@ -136,7 +136,7 @@ final class PvpController extends AbstractController
 
         try {
             $pvpBattleService->cancel($match, $user);
-            $this->addFlash('success', 'Recherche annulée.');
+            $this->addFlash('success', 'Partie supprimée.');
         } catch (PvpActionException $exception) {
             $this->addFlash('error', $exception->getMessage());
 
