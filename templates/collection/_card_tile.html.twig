@@ -2,11 +2,20 @@
     Tuile de carte partagée par « Ma collection » et le catalogue.
 
     Variables attendues :
-      - card : App\Entity\Card
-      - qty  : int|null  (null = pas de badge, 0 = carte non obtenue, >0 = quantité possédée)
+      - card           : App\Entity\Card
+      - qty            : int|null  (null = pas de badge, 0 = carte non obtenue, >0 = quantité possédée)
+      - showDisenchant : bool      (true uniquement sur /collection)
+      - returnParams   : array     (filtres actifs à restaurer après le recyclage)
 #}
 {% set qty = qty ?? null %}
+{% set showDisenchant = showDisenchant ?? false %}
+{% set returnParams = returnParams ?? {} %}
 {% set isLocked = qty is not null and qty == 0 %}
+{% set canDisenchant = showDisenchant and qty is not null and qty > 1 %}
+
+{% if showDisenchant %}
+<div class="collection-card-slot" data-collection-card-slot style="display: flex; flex-direction: column; gap: 0.55rem;">
+{% endif %}
 
 <article
     class="tcg-grid-card {{ isLocked ? 'tcg-grid-card--locked' : '' }} {{ card.rarity.ordre >= 3 ? 'tcg-grid-card--holographic' : '' }}"
@@ -19,7 +28,7 @@
 >
     {% if qty is not null %}
         {% if qty > 0 %}
-            <span class="tcg-grid-card__qty">x{{ qty }}</span>
+            <span class="tcg-grid-card__qty" data-card-qty>x{{ qty }}</span>
         {% else %}
             <span class="tcg-grid-card__lock">Non obtenue</span>
         {% endif %}
@@ -41,3 +50,28 @@
         </div>
     </div>
 </article>
+
+{% if canDisenchant %}
+    <form
+        method="post"
+        action="{{ path('app_collection_disenchant', {id: card.id}) }}"
+        data-disenchant-form
+    >
+        <input type="hidden" name="_token" value="{{ csrf_token('disenchant_card_' ~ card.id) }}">
+        {% for key, value in returnParams %}
+            <input type="hidden" name="return_{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <button
+            type="submit"
+            class="lol-btn lol-btn--subtle"
+            style="width: 100%;"
+            aria-label="Recycler un exemplaire de {{ card.nom }} contre {{ card.rarity.disenchantValue }} pièces"
+        >
+            Recycler (+{{ card.rarity.disenchantValue }} pièces)
+        </button>
+    </form>
+{% endif %}
+
+{% if showDisenchant %}
+</div>
+{% endif %}

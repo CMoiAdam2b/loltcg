@@ -24,7 +24,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_USER')]
 final class BattleController extends AbstractController
 {
-    private const SESSION_KEY = 'active_battle_state';
+    public const SESSION_KEY = 'active_battle_state';
     private const ALLOWED_ACTIONS = ['attack', 'skill', 'ultimate', 'switch', 'use_potion'];
 
     #[Route('/prepare/{id}', name: 'app_battle_prepare', methods: ['GET'])]
@@ -68,8 +68,10 @@ final class BattleController extends AbstractController
             ? $botDeckRepository->findOneBy(['id' => $botDeckId, 'estActif' => true])
             : null;
 
-        $regionId = $request->request->getInt('bot_region');
-        $botRegion = $regionId > 0 ? $regionRepository->find($regionId) : null;
+        $regionId = $request->request->getString('bot_region');
+        $botRegion = ctype_digit($regionId) && (int) $regionId > 0
+            ? $regionRepository->find((int) $regionId)
+            : null;
 
         try {
             $state = $battleService->createBattleState($deck, $botRegion, $botDeck);

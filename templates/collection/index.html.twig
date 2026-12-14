@@ -3,12 +3,17 @@
 {% block title %}Ma Collection — Runeterra TCG{% endblock %}
 
 {% block body %}
+    {# Filtres actifs (sans valeurs vides), réutilisés dans tous les liens #}
+    {% set baseParams = {region: currentRegion, rarity: currentRarity, q: currentSearch}|filter(v => v is not null and v != '') %}
+    {% set hasActiveFilters = baseParams is not empty %}
+    {% set returnParams = currentPage > 1 ? baseParams|merge({page: currentPage}) : baseParams %}
+
     <main class="collection-page">
         <header class="collection-header">
             <div>
                 <h1>Collection de {{ app.user.username }}</h1>
                 <p class="collection-subtitle">
-                    Triée par rareté (de Commune à Mythique) — {{ displayedCount }} carte(s) affichée(s)
+                    Triée par rareté (de Commune à Mythique) — {{ matchingCount }} carte(s) correspondante(s), {{ displayedCount }} affichée(s)
                 </p>
             </div>
 
@@ -23,10 +28,35 @@
             </div>
         </header>
 
+        {# Recherche par nom #}
+        <form method="get" action="{{ path('app_collection') }}" class="filter-bar" role="search" style="align-items: center;">
+            {% if currentRegion %}
+                <input type="hidden" name="region" value="{{ currentRegion }}">
+            {% endif %}
+            {% if currentRarity %}
+                <input type="hidden" name="rarity" value="{{ currentRarity }}">
+            {% endif %}
+            <label for="collection-search" class="lol-font" style="font-size: 0.78rem; color: var(--lol-gold-light);">Rechercher</label>
+            <input
+                type="search"
+                id="collection-search"
+                name="q"
+                class="lol-input"
+                value="{{ currentSearch }}"
+                placeholder="Nom du champion…"
+                maxlength="100"
+                style="max-width: 340px;"
+            >
+            <button type="submit" class="lol-btn lol-btn--subtle">Rechercher</button>
+            {% if hasActiveFilters %}
+                <a href="{{ path('app_collection') }}" class="filter-pill" data-filters-reset>Réinitialiser les filtres</a>
+            {% endif %}
+        </form>
+
         {# Filtres par région #}
-        <div class="filter-bar">
+        <nav class="filter-bar" aria-label="Filtrer par région">
             <a
-                href="{{ path('app_collection') }}"
+                href="{{ path('app_collection', baseParams|filter((v, k) => k != 'region')) }}"
                 class="filter-pill {{ currentRegion is null ? 'is-active' : '' }}"
             >
                 Toutes les régions
@@ -34,7 +64,7 @@
 
             {% for region in regions %}
                 <a
-                    href="{{ path('app_collection', {region: region.slug}) }}"
+                    href="{{ path('app_collection', baseParams|merge({region: region.slug})) }}"
                     class="filter-pill {{ currentRegion == region.slug ? 'is-active' : '' }}"
                     style="--pill-color: {{ region.couleurHex }};"
                 >
@@ -42,24 +72,49 @@
                     {{ region.nom }}
                 </a>
             {% endfor %}
-        </div>
+        </nav>
+
+        {# Filtres par rareté #}
+        <nav class="filter-bar" aria-label="Filtrer par rareté">
+            <a
+                href="{{ path('app_collection', baseParams|filter((v, k) => k != 'rarity')) }}"
+                class="filter-pill {{ currentRarity is null ? 'is-active' : '' }}"
+            >
+                Toutes les raretés
+            </a>
+
+            {% for rarity in rarities %}
+                <a
+                    href="{{ path('app_collection', baseParams|merge({rarity: rarity.id})) }}"
+                    class="filter-pill {{ currentRarity == rarity.id ? 'is-active' : '' }}"
+                    style="--pill-color: {{ rarity.couleurHex }};"
+                >
+                    <span class="filter-pill__dot"></span>
+                    {{ rarity.nom }}
+                </a>
+            {% endfor %}
+        </nav>
 
         {# Grille de cartes possédées #}
         {% if userCards is empty %}
             <div class="collection-empty">
-                <p>
-                    {% if currentRegion %}
-                        Tu n'as encore aucune carte de cette région.
-                    {% else %}
-                        Ta collection est vide pour le moment. Ouvre ton premier booster !
-                    {% endif %}
-                </p>
-                <a href="{{ path('app_home') }}" class="lol-btn lol-btn--open">Ouvrir un booster</a>
+                {% if hasActiveFilters %}
+                    <p>Aucune carte de ta collection ne correspond à ces filtres.</p>
+                    <a href="{{ path('app_collection') }}" class="lol-btn lol-btn--subtle">Réinitialiser les filtres</a>
+                {% else %}
+                    <p>Ta collection est vide pour le moment. Ouvre ton premier booster !</p>
+                    <a href="{{ path('app_home') }}" class="lol-btn lol-btn--open">Ouvrir un booster</a>
+                {% endif %}
             </div>
         {% else %}
             <div class="cards-grid">
                 {% for uc in userCards %}
-                    {% include 'collection/_card_tile.html.twig' with {card: uc.card, qty: uc.quantite} only %}
+                    {% include 'collection/_card_tile.html.twig' with {
+                        card: uc.card,
+                        qty: uc.quantite,
+                        showDisenchant: true,
+                        returnParams: returnParams,
+                    } only %}
                 {% endfor %}
             </div>
         {% endif %}
@@ -69,13 +124,78 @@
         {% if totalPages > 1 %}
             <nav class="filter-bar filter-bar--pagination" aria-label="Pagination de la collection">
                 {% if currentPage > 1 %}
-                    <a class="filter-pill" href="{{ path('app_collection', {region: currentRegion, page: currentPage - 1}) }}">Précédent</a>
+                    <a class="filter-pill" href="{{ path('app_collection', baseParams|merge({page: currentPage - 1})) }}">Précédent</a>
                 {% endif %}
                 <span class="filter-pill is-active">Page {{ currentPage }} / {{ totalPages }}</span>
                 {% if currentPage < totalPages %}
-                    <a class="filter-pill" href="{{ path('app_collection', {region: currentRegion, page: currentPage + 1}) }}">Suivant</a>
+                    <a class="filter-pill" href="{{ path('app_collection', baseParams|merge({page: currentPage + 1})) }}">Suivant</a>
                 {% endif %}
             </nav>
         {% endif %}
     </main>
+
+    <script>
+        (() => {
+            // Amélioration progressive : sans JS, le formulaire POST classique redirige avec un message flash.
+            const initDisenchantForms = () => {
+                document.querySelectorAll('form[data-disenchant-form]').forEach((form) => {
+                    if (form.dataset.initialized === 'true') return;
+                    form.dataset.initialized = 'true';
+
+                    // Sécurité supplémentaire : aucun clic ou touche ne remonte vers l'aperçu de carte.
+                    form.addEventListener('click', (event) => event.stopPropagation());
+                    form.addEventListener('keydown', (event) => event.stopPropagation());
+
+                    form.addEventListener('submit', async (event) => {
+                        event.preventDefault();
+                        const button = form.querySelector('button[type="submit"]');
+                        if (!button || button.disabled) return;
+                        button.disabled = true;
+
+                        try {
+                            const response = await fetch(form.action, {
+                                method: 'POST',
+                                headers: { Accept: 'application/json' },
+                                body: new FormData(form),
+                            });
+                            const data = await response.json();
+
+                            if (!response.ok) {
+                                alert(data.error || 'Recyclage impossible.');
+                                button.disabled = false;
+
+                                return;
+                            }
+
+                            const wallet = document.querySelector('[data-wallet-balance]');
+                            if (wallet && Number.isInteger(data.pieces)) {
+                                wallet.textContent = `${data.pieces} pièces`;
+                            }
+
+                            const slot = form.closest('[data-collection-card-slot]');
+                            const qtyBadge = slot ? slot.querySelector('[data-card-qty]') : null;
+                            if (qtyBadge && Number.isInteger(data.quantity)) {
+                                qtyBadge.textContent = `x${data.quantity}`;
+                            }
+
+                            if (data.canDisenchant) {
+                                button.disabled = false;
+                            } else {
+                                form.remove();
+                            }
+                        } catch (error) {
+                            alert('Impossible de contacter le serveur.');
+                            button.disabled = false;
+                        }
+                    });
+                });
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initDisenchantForms, { once: true });
+            } else {
+                initDisenchantForms();
+            }
+        })();
+    </script>
 {% endblock %}

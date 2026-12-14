@@ -3,6 +3,8 @@
 {% block title %}Arène de Combat — Runeterra TCG{% endblock %}
 
 {% block body %}
+    {% set storyStageId = initialState.storyStageId ?? null %}
+
     <main
         class="arena-page"
         id="battle-arena"
@@ -79,7 +81,7 @@
                     <ul class="arena-log-list" id="arena-log-list"></ul>
                 </div>
 
-                <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle" style="width: 100%;">
+                <a href="{{ storyStageId ? path('app_story_index') : path('app_deck_index') }}" class="lol-btn lol-btn--subtle" style="width: 100%;">
                     Quitter l'arène
                 </a>
             </div>
@@ -99,19 +101,34 @@
                 <p id="arena-end-subtitle"></p>
 
                 <div class="arena-end-actions">
-                    <form method="post" action="{{ path('app_battle_start', {id: initialState.player.deckId}) }}">
-                        <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ initialState.player.deckId) }}">
-                        <input type="hidden" name="bot_region" value="{{ initialState.botRegionId ?? '' }}">
-                        <input type="hidden" name="bot_deck" value="{{ initialState.botDeckId ?? '' }}">
-                        <button type="submit" class="lol-btn lol-btn--open">Revanche</button>
-                    </form>
+                    {% if storyStageId %}
+                        <form method="post" action="{{ path('app_story_stage_start', {id: storyStageId}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('story_start_' ~ storyStageId) }}">
+                            <input type="hidden" name="deck" value="{{ initialState.player.deckId }}">
+                            <button type="submit" class="lol-btn lol-btn--open">Rejouer l'étape</button>
+                        </form>
 
-                    <a href="{{ path('app_battle_prepare', {id: initialState.player.deckId}) }}" class="lol-btn lol-btn--subtle">
-                        Changer d'adversaire
-                    </a>
-                    <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--locked">
-                        Mes Decks
-                    </a>
+                        <a href="{{ path('app_story_index') }}" class="lol-btn lol-btn--subtle">
+                            Retour à l'Histoire
+                        </a>
+                        <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--locked">
+                            Mes Decks
+                        </a>
+                    {% else %}
+                        <form method="post" action="{{ path('app_battle_start', {id: initialState.player.deckId}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('battle_start_' ~ initialState.player.deckId) }}">
+                            <input type="hidden" name="bot_region" value="{{ initialState.botRegionId ?? '' }}">
+                            <input type="hidden" name="bot_deck" value="{{ initialState.botDeckId ?? '' }}">
+                            <button type="submit" class="lol-btn lol-btn--open">Revanche</button>
+                        </form>
+
+                        <a href="{{ path('app_battle_prepare', {id: initialState.player.deckId}) }}" class="lol-btn lol-btn--subtle">
+                            Changer d'adversaire
+                        </a>
+                        <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--locked">
+                            Mes Decks
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -365,12 +382,20 @@
                     // Fin de combat
                     if (state.status !== 'ongoing') {
                         const isWin = state.status === 'victory';
+                        const isStory = Boolean(state.storyStageId);
                         endOverlay.hidden = false;
                         endTitle.textContent = isWin ? '🏆 VICTOIRE !' : '☠️ DÉFAITE';
                         endTitle.style.color = isWin ? 'var(--lol-cyan)' : 'var(--lol-danger)';
-                        endSubtitle.textContent = isWin
-                            ? `Tu as vaincu ${state.bot.name} en ${state.turn} tours ! Tu gagnes ${state.reward ?? 0} pièces.`
-                            : `${state.bot.name} l'a emporté au tour ${state.turn}. Ajuste ton deck et prends ta revanche !`;
+
+                        if (isStory) {
+                            endSubtitle.textContent = isWin
+                                ? `Étape « ${state.storyStageTitle} » remportée en ${state.turn} tours ! Tu gagnes ${state.reward ?? 0} pièces.`
+                                : `${state.bot.name} t'a barré la route au tour ${state.turn}. Renforce ton deck et retente l'étape !`;
+                        } else {
+                            endSubtitle.textContent = isWin
+                                ? `Tu as vaincu ${state.bot.name} en ${state.turn} tours ! Tu gagnes ${state.reward ?? 0} pièces.`
+                                : `${state.bot.name} l'a emporté au tour ${state.turn}. Ajuste ton deck et prends ta revanche !`;
+                        }
                     } else {
                         endOverlay.hidden = true;
                     }

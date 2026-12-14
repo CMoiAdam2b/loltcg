@@ -1,0 +1,267 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mode Histoire — Runeterra TCG{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <style>
+        .story-timeline {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 2.5rem;
+            padding-left: 1.6rem;
+            border-left: 2px solid var(--lol-gold-dark);
+        }
+
+        .story-act__header {
+            position: relative;
+            margin-bottom: 1.2rem;
+        }
+
+        .story-act__header::before {
+            content: "";
+            position: absolute;
+            left: calc(-1.6rem - 9px);
+            top: 0.35rem;
+            width: 16px;
+            height: 16px;
+            transform: rotate(45deg);
+            background: var(--lol-bg-dark);
+            border: 2px solid var(--lol-gold);
+            box-shadow: 0 0 12px rgba(200, 155, 60, 0.45);
+        }
+
+        .story-act__era {
+            font-size: 0.74rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--lol-cyan);
+            font-weight: 700;
+        }
+
+        .story-act__title {
+            font-size: 1.35rem;
+            color: var(--lol-gold);
+            margin: 0.25rem 0 0.45rem;
+        }
+
+        .story-act__desc {
+            color: var(--lol-text-muted);
+            font-size: 0.9rem;
+            max-width: 760px;
+            line-height: 1.5;
+        }
+
+        .story-stages {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.2rem;
+        }
+
+        .story-stage {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            padding: 1.2rem;
+            background: linear-gradient(180deg, rgba(9, 20, 40, 0.94) 0%, rgba(1, 10, 19, 0.97) 100%);
+            border: 1.5px solid var(--lol-gold-dark);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+        }
+
+        .story-stage--available {
+            border-color: var(--lol-cyan);
+            box-shadow: 0 0 22px rgba(10, 200, 185, 0.22);
+        }
+
+        .story-stage--completed {
+            border-color: var(--lol-gold);
+        }
+
+        .story-stage--locked {
+            opacity: 0.55;
+            filter: grayscale(70%);
+        }
+
+        .story-stage__top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .story-stage__status {
+            padding: 0.18rem 0.55rem;
+            border: 1px solid var(--lol-gold-border);
+            color: var(--lol-text-muted);
+            font-weight: 700;
+        }
+
+        .story-stage--available .story-stage__status {
+            border-color: var(--lol-cyan);
+            color: var(--lol-cyan);
+        }
+
+        .story-stage--completed .story-stage__status {
+            border-color: var(--lol-gold);
+            color: var(--lol-gold);
+        }
+
+        .story-stage__title {
+            font-size: 1.05rem;
+            color: var(--lol-gold-light);
+        }
+
+        .story-stage__lore {
+            white-space: pre-line;
+            font-size: 0.84rem;
+            line-height: 1.5;
+            color: var(--lol-text-muted);
+        }
+
+        .story-stage__rewards {
+            font-size: 0.8rem;
+            color: var(--lol-gold);
+        }
+
+        .story-stage__team {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.4rem;
+        }
+
+        .story-stage__team .deck-mini-card {
+            height: 96px;
+        }
+
+        .story-stage__form {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+
+        .story-stage__form .lol-btn {
+            padding: 0.7rem 1rem;
+            font-size: 0.85rem;
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <main class="collection-page">
+        <header class="collection-header">
+            <div>
+                <h1>Mode Histoire</h1>
+                <p class="collection-subtitle">
+                    Parcours la frise chronologique de Runeterra. Chaque victoire débloque l’étape suivante.
+                </p>
+            </div>
+            <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle">Gérer mes decks</a>
+        </header>
+
+        {% if decks is empty %}
+            <div class="collection-empty" style="margin-bottom: 2rem;">
+                <p>Il te faut un deck complet de 4 champions pour lancer une étape.</p>
+                <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--open">Créer un deck</a>
+            </div>
+        {% endif %}
+
+        {% if timeline is empty %}
+            <div class="collection-empty">
+                <p>Aucun acte n’est disponible pour le moment.</p>
+            </div>
+        {% else %}
+            <div class="story-timeline">
+                {% for entry in timeline %}
+                    {% set act = entry.act %}
+                    <section class="story-act" aria-labelledby="story-act-{{ act.id }}">
+                        <header class="story-act__header">
+                            <span class="story-act__era">{{ act.eraLabel }}</span>
+                            <h2 class="story-act__title" id="story-act-{{ act.id }}">Acte {{ act.numero }} — {{ act.titre }}</h2>
+                            {% if act.description %}
+                                <p class="story-act__desc">{{ act.description }}</p>
+                            {% endif %}
+                        </header>
+
+                        <div class="story-stages">
+                            {% for stageEntry in entry.stages %}
+                                {% set stage = stageEntry.stage %}
+                                {% set status = stageEntry.status %}
+                                <article
+                                    class="story-stage story-stage--{{ status }}"
+                                    data-stage-id="{{ stage.id }}"
+                                    data-stage-status="{{ status }}"
+                                >
+                                    <div class="story-stage__top">
+                                        <span>Étape {{ stage.ordre }} · {{ stage.difficulte }}</span>
+                                        <span class="story-stage__status">
+                                            {% if status == 'completed' %}
+                                                ✓ Terminée
+                                            {% elseif status == 'available' %}
+                                                Disponible
+                                            {% else %}
+                                                🔒 Verrouillée
+                                            {% endif %}
+                                        </span>
+                                    </div>
+
+                                    <h3 class="story-stage__title">{{ stage.titre }}</h3>
+
+                                    {% if status == 'locked' %}
+                                        <p class="story-stage__lore">Remporte l’étape précédente pour révéler ce chapitre.</p>
+                                    {% else %}
+                                        {% if stage.loreIntro %}
+                                            <p class="story-stage__lore">{{ stage.loreIntro }}</p>
+                                        {% endif %}
+
+                                        <div class="story-stage__team">
+                                            {% for card in stage.cards %}
+                                                <div class="deck-mini-card" style="--rarity-color: {{ card.rarity.couleurHex }};">
+                                                    <img src="{{ card.image }}" alt="{{ card.nom }}" loading="lazy">
+                                                    <div class="deck-mini-card__overlay">
+                                                        <strong>{{ card.nom }}</strong>
+                                                    </div>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+
+                                    <p class="story-stage__rewards">
+                                        {% if status == 'completed' %}
+                                            Rejouer : +{{ stage.replayReward }} pièces
+                                            · {{ stageEntry.progress ? stageEntry.progress.victoriesCount : 0 }} victoire(s)
+                                        {% else %}
+                                            Première victoire : +{{ stage.firstWinReward }} pièces
+                                        {% endif %}
+                                    </p>
+
+                                    {% if status != 'locked' and decks is not empty %}
+                                        <form
+                                            method="post"
+                                            action="{{ path('app_story_stage_start', {id: stage.id}) }}"
+                                            class="story-stage__form"
+                                        >
+                                            <input type="hidden" name="_token" value="{{ csrf_token('story_start_' ~ stage.id) }}">
+                                            <label class="visually-hidden" for="story-deck-{{ stage.id }}">Deck à utiliser</label>
+                                            <select name="deck" id="story-deck-{{ stage.id }}" class="lol-input" required>
+                                                {% for deck in decks %}
+                                                    <option value="{{ deck.id }}">{{ deck.nom }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="lol-btn {{ status == 'available' ? 'lol-btn--open' : 'lol-btn--subtle' }}">
+                                                {{ status == 'available' ? '⚔️ Lancer l’étape' : '↻ Rejouer l’étape' }}
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </article>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </main>
+{% endblock %}

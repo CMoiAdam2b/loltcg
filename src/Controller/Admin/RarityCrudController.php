@@ -23,6 +23,8 @@ class RarityCrudController extends AbstractCrudController
         yield IntegerField::new('ordre', 'Ordre de rareté');
         yield NumberField::new('tauxDrop', 'Poids de tirage')
             ->setHelp('Les poids sont normalisés entre les raretés disponibles.');
+        yield IntegerField::new('disenchantValue', 'Valeur de recyclage (pièces)')
+            ->setHelp('Pièces créditées au joueur pour chaque exemplaire en double recyclé.');
         yield TextField::new('couleurHex', 'Couleur (hexadécimale)');
     }
 }

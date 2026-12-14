@@ -13,6 +13,8 @@ use App\Repository\GameSettingsRepository;
 
 final readonly class BattleService
 {
+    public const DUEL_SIDES = ['player1', 'player2'];
+
     public function __construct(
         private CardRepository $cardRepository,
         private GameSettingsRepository $gameSettingsRepository,
@@ -94,6 +96,215 @@ final readonly class BattleService
             'lastEvents' => [],
             'botDeckId' => $botDeck?->getId(),
         ];
+    }
+
+    /**
+     * Initialise un duel PvP 4v4 entre deux decks de joueurs, avec les règles de l'arène.
+     *
+     * @return array<string, mixed>
+     */
+    public function createDuelState(Deck $deck1, Deck $deck2): array
+    {
+        $settings = $this->gameSettingsRepository->getCurrent();
+        $sides = [];
+        $synergyLogs = [];
+
+        foreach (['player1' => $deck1, 'player2' => $deck2] as $side => $deck) {
+            $cards = $deck->getCards()->toArray();
+            if (count($cards) !== 4) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Le deck « %s » doit contenir exactement 4 champions.',
+                    (string) $deck->getNom(),
+                ));
+            }
+
+            [$team, $synergy] = $this->buildTeam($cards, $settings);
+            $playerName = (string) ($deck->getUser()?->getUsername() ?? 'Invocateur');
+
+            $sides[$side] = [
+                'userId' => $deck->getUser()?->getId(),
+                'playerName' => $playerName,
+                'deckId' => $deck->getId(),
+                'name' => $deck->getNom(),
+                'synergy' => $synergy,
+                'activeIndex' => 0,
+                'team' => $team,
+            ];
+
+            if ($synergy) {
+                $synergyLogs[] = sprintf(
+                    '⚡ %s active la synergie %s (+%d%% ATK).',
+                    $playerName,
+                    $synergy,
+                    $settings->getSynergyAttackBonusPercent(),
+                );
+            }
+        }
+
+        return [
+            'mode' => 'pvp',
+            'turn' => 1,
+            'status' => 'ongoing',
+            'winnerSide' => null,
+            'endReason' => null,
+            'combatRules' => $settings->toCombatRules(),
+            'player1' => $sides['player1'],
+            'player2' => $sides['player2'],
+            'log' => [
+                sprintf(
+                    '⚔️ Le duel commence : %s vs %s !',
+                    $sides['player1']['playerName'],
+                    $sides['player2']['playerName'],
+                ),
+                ...$synergyLogs,
+            ],
+            'lastEvents' => [],
+        ];
+    }
+
+    /**
+     * Exécute l'action d'un camp PvP sans riposte automatique.
+     *
+     * @param array<string, mixed> $state
+     *
+     * @return array<string, mixed>
+     */
+    public function executeDuelAction(
+        array $state,
+        string $actorSide,
+        string $action,
+        ?int $targetIndex = null,
+        ?Potion $potion = null,
+    ): array {
+        if (!in_array($actorSide, self::DUEL_SIDES, true)) {
+            throw new \InvalidArgumentException('Camp de duel invalide.');
+        }
+        if (($state['status'] ?? '') !== 'ongoing') {
+            throw new \InvalidArgumentException('Ce duel est terminé.');
+        }
+
+        $opponentSide = $actorSide === 'player1' ? 'player2' : 'player1';
+        $rules = $state['combatRules'] ?? $this->gameSettingsRepository->getCurrent()->toCombatRules();
+        $rules['ultimateCooldownTurns'] ??= 3;
+        $state['combatRules'] = $rules;
+
+        $view = [
+            'turn' => $state['turn'],
+            'log' => $state['log'],
+            'player' => $state[$actorSide],
+            'bot' => $state[$opponentSide],
+        ];
+
+        $actorIndex = $view['player']['activeIndex'];
+        $opponentIndex = $view['bot']['activeIndex'];
+        if (
+            !isset($view['player']['team'][$actorIndex], $view['bot']['team'][$opponentIndex])
+            || !$view['player']['team'][$actorIndex]['alive']
+        ) {
+            throw new \InvalidArgumentException('Aucun champion actif disponible.');
+        }
+
+        $events = [];
+
+        if ($action === 'switch') {
+            if (
+                $targetIndex === null
+                || !isset($view['player']['team'][$targetIndex])
+                || $targetIndex === $actorIndex
+                || !$view['player']['team'][$targetIndex]['alive']
+            ) {
+                throw new \InvalidArgumentException('Changement de champion impossible.');
+            }
+
+            $oldName = $view['player']['team'][$actorIndex]['nom'];
+            $view['player']['activeIndex'] = $targetIndex;
+            $this->pushLog($view, sprintf(
+                '🔄 [Tour %d] %s remplace %s par %s.',
+                $view['turn'],
+                $view['player']['playerName'],
+                $oldName,
+                $view['player']['team'][$targetIndex]['nom'],
+            ));
+            $events[] = [
+                'type' => 'switch',
+                'side' => $actorSide,
+                'champion' => $view['player']['team'][$targetIndex]['nom'],
+            ];
+        } elseif ($action === 'use_potion') {
+            if ($potion === null) {
+                throw new \InvalidArgumentException('Potion invalide.');
+            }
+
+            $this->applyPotion($view, $potion, $events, $actorIndex, $opponentIndex);
+            $this->advanceUltimateCooldown($view['player']['team'][$actorIndex], $action);
+        } elseif (in_array($action, ['attack', 'skill', 'ultimate'], true)) {
+            $this->applyPlayerAttack($view, $action, $events, $actorIndex, $opponentIndex, $rules);
+            $this->advanceUltimateCooldown($view['player']['team'][$actorIndex], $action);
+        } else {
+            throw new \InvalidArgumentException('Action inconnue.');
+        }
+
+        $activeIndex = $view['player']['activeIndex'];
+        $finished = false;
+
+        if (!$view['bot']['team'][$opponentIndex]['alive']) {
+            $manaRecovered = $this->awardManaForKill($view['player']['team'][$activeIndex], $rules);
+            $this->pushLog($view, sprintf(
+                '💀 %s (%s) est K.O. ! %s récupère %d mana.',
+                $view['bot']['team'][$opponentIndex]['nom'],
+                $view['bot']['playerName'],
+                $view['player']['team'][$activeIndex]['nom'],
+                $manaRecovered,
+            ));
+
+            $nextOpponent = $this->findNextAliveIndex($view['bot']['team']);
+            if ($nextOpponent === null) {
+                $finished = true;
+                $this->pushLog($view, sprintf(
+                    '🏆 %s remporte le duel en éliminant toute l\'équipe adverse !',
+                    $view['player']['playerName'],
+                ));
+            } else {
+                $view['bot']['activeIndex'] = $nextOpponent;
+                $this->pushLog($view, sprintf(
+                    '➡️ %s envoie %s dans l\'arène.',
+                    $view['bot']['playerName'],
+                    $view['bot']['team'][$nextOpponent]['nom'],
+                ));
+            }
+        }
+
+        if (!$finished) {
+            $this->regenerateMana($view['player']['team'][$activeIndex], $rules);
+            ++$view['turn'];
+        }
+
+        $state[$actorSide] = $view['player'];
+        $state[$opponentSide] = $view['bot'];
+        $state['log'] = $view['log'];
+        $state['turn'] = $view['turn'];
+        $state['lastEvents'] = array_map(
+            static function (array $event) use ($actorSide, $opponentSide): array {
+                if ($event['type'] === 'bot_hit') {
+                    $event['type'] = 'hit';
+                    $event['targetSide'] = $opponentSide;
+                } elseif ($event['type'] === 'player_potion') {
+                    $event['type'] = 'potion';
+                    $event['side'] = $actorSide;
+                }
+
+                return $event;
+            },
+            $events,
+        );
+
+        if ($finished) {
+            $state['status'] = 'finished';
+            $state['winnerSide'] = $actorSide;
+            $state['endReason'] = 'ko';
+        }
+
+        return $state;
     }
 
     /**
@@ -542,6 +753,22 @@ final readonly class BattleService
         }
 
         ++$state['turn'];
+    }
+
+    /**
+     * Régénère le mana d'un combattant à la fin de son tour.
+     *
+     * @param array<string, mixed> $fighter
+     * @param array<string, int> $rules
+     */
+    private function regenerateMana(array &$fighter, array $rules): void
+    {
+        if (!$fighter['alive']) {
+            return;
+        }
+
+        $regeneration = (int) ceil($fighter['maxMana'] * $rules['manaRegenerationPercent'] / 100);
+        $fighter['mana'] = min($fighter['maxMana'], $fighter['mana'] + $regeneration);
     }
 
     /**

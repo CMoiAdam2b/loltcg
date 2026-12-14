@@ -4,7 +4,9 @@ namespace App\Service;
 
 use App\Entity\BattleMatch;
 use App\Entity\GameSettings;
+use App\Entity\StoryStage;
 use App\Entity\User;
+use App\Entity\UserStoryProgress;
 use App\Repository\GameSettingsRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -16,11 +18,15 @@ final class BattleRewardService
         private GameSettingsRepository $gameSettingsRepository,
     ) {}
 
-    public function start(User $user, string $difficulty): int
+    public function start(User $user, string $difficulty, ?StoryStage $storyStage = null): int
     {
         $match = (new BattleMatch())
             ->setUser($user)
-            ->setDifficulty($this->normalizeDifficulty($difficulty));
+            ->setDifficulty($this->normalizeDifficulty($storyStage?->getDifficulte() ?? $difficulty));
+
+        if ($storyStage !== null) {
+            $match->setStoryStage($storyStage);
+        }
 
         $this->entityManager->persist($match);
         $this->entityManager->flush();
@@ -45,8 +51,14 @@ final class BattleRewardService
             }
 
             $entityManager->refresh($user, LockMode::PESSIMISTIC_WRITE);
-            $settings = $this->gameSettingsRepository->getCurrent();
-            $reward = $result === 'victory' ? $this->rewardFor($match->getDifficulty(), $settings) : 0;
+            $storyStage = $match->getStoryStage();
+            if ($result !== 'victory') {
+                $reward = 0;
+            } elseif ($storyStage !== null) {
+                $reward = $this->recordStoryVictory($entityManager, $user, $storyStage);
+            } else {
+                $reward = $this->rewardFor($match->getDifficulty(), $this->gameSettingsRepository->getCurrent());
+            }
 
             $user->setPieces($user->getPieces() + $reward);
             $match->finish($result, $reward);
@@ -54,6 +66,32 @@ final class BattleRewardService
 
             return $reward;
         });
+    }
+
+    /**
+     * Première victoire : firstWinReward + création de la progression. Victoires suivantes : replayReward.
+     */
+    private function recordStoryVictory(EntityManagerInterface $entityManager, User $user, StoryStage $stage): int
+    {
+        $progress = $entityManager->getRepository(UserStoryProgress::class)->findOneBy([
+            'user' => $user,
+            'stage' => $stage,
+        ]);
+
+        if ($progress === null) {
+            $progress = (new UserStoryProgress())
+                ->setUser($user)
+                ->setStage($stage)
+                ->setCompletedAt(new \DateTimeImmutable())
+                ->setVictoriesCount(1);
+            $entityManager->persist($progress);
+
+            return max(0, (int) $stage->getFirstWinReward());
+        }
+
+        $progress->setVictoriesCount($progress->getVictoriesCount() + 1);
+
+        return max(0, (int) $stage->getReplayReward());
     }
 
     private function normalizeDifficulty(string $difficulty): string

@@ -59,6 +59,10 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(RarityCrudController::class, 'Raretés', 'fa fa-gem');
         yield MenuItem::linkTo(GameSettingsCrudController::class, 'Équilibrage du jeu', 'fa fa-sliders');
 
+        yield MenuItem::section('Mode Histoire');
+        yield MenuItem::linkTo(StoryActCrudController::class, 'Actes', 'fa fa-book');
+        yield MenuItem::linkTo(StoryStageCrudController::class, 'Étapes', 'fa fa-flag');
+
         yield MenuItem::section('Navigation');
         yield MenuItem::linkToRoute('Retour au site', 'fa fa-arrow-left', 'app_home');
     }

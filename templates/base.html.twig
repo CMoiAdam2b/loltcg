@@ -45,6 +45,8 @@
                 <a href="{{ path('app_catalogue') }}" class="lol-nav-link">Toutes les cartes</a>
                 {% if app.user %}
                     <a href="{{ path('app_shop') }}" class="lol-nav-link">Boutique</a>
+                    <a href="{{ path('app_story_index') }}" class="lol-nav-link">Histoire</a>
+                    <a href="{{ path('app_pvp_lobby') }}" class="lol-nav-link">PvP</a>
                     <a href="{{ path('app_deck_index') }}" class="lol-nav-link" style="color: var(--lol-cyan);">Combat</a>
                 {% endif %}
                 {% if is_granted('ROLE_ADMIN') %}

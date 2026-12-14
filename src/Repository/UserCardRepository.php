@@ -20,13 +20,20 @@ class UserCardRepository extends ServiceEntityRepository
     }
 
     /**
-     * Collection paginée du joueur, triée de Commune à Mythique, avec filtre optionnel par région.
+     * Collection paginée du joueur, triée de Commune à Mythique,
+     * avec filtres optionnels par région, rareté et nom.
      *
      * @return Paginator<UserCard>
      */
-    public function paginateByUserWithFilters(User $user, ?string $regionSlug, int $page, int $pageSize): Paginator
-    {
-        $query = $this->createOwnedCardsQueryBuilder($user, $regionSlug)
+    public function paginateByUserWithFilters(
+        User $user,
+        ?string $regionSlug,
+        int $page,
+        int $pageSize,
+        ?int $rarityId = null,
+        ?string $search = null,
+    ): Paginator {
+        $query = $this->createOwnedCardsQueryBuilder($user, $regionSlug, $rarityId, $search)
             ->getQuery()
             ->setFirstResult((max(1, $page) - 1) * $pageSize)
             ->setMaxResults($pageSize);
@@ -36,13 +43,19 @@ class UserCardRepository extends ServiceEntityRepository
     }
 
     /**
-     * Retourne la collection du joueur triée de Commune à Mythique, avec filtre optionnel par région.
+     * Retourne la collection du joueur triée de Commune à Mythique,
+     * avec filtres optionnels par région, rareté et nom.
      *
      * @return list<UserCard>
      */
-    public function findByUserWithFilters(User $user, ?string $regionSlug = null): array
+    public function findByUserWithFilters(
+        User $user,
+        ?string $regionSlug = null,
+        ?int $rarityId = null,
+        ?string $search = null,
+    ): array
     {
-        return $this->createOwnedCardsQueryBuilder($user, $regionSlug)
+        return $this->createOwnedCardsQueryBuilder($user, $regionSlug, $rarityId, $search)
             ->getQuery()
             ->getResult();
     }
@@ -89,7 +102,12 @@ class UserCardRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
-    private function createOwnedCardsQueryBuilder(User $user, ?string $regionSlug): QueryBuilder
+    private function createOwnedCardsQueryBuilder(
+        User $user,
+        ?string $regionSlug,
+        ?int $rarityId = null,
+        ?string $search = null,
+    ): QueryBuilder
     {
         $qb = $this->createQueryBuilder('uc')
             ->innerJoin('uc.card', 'c')->addSelect('c')
@@ -101,10 +119,7 @@ class UserCardRepository extends ServiceEntityRepository
             ->addOrderBy('c.nom', 'ASC')
             ->addOrderBy('c.id', 'ASC');
 
-        if ($regionSlug !== null && $regionSlug !== '') {
-            $qb->andWhere('re.slug = :slug')
-                ->setParameter('slug', $regionSlug);
-        }
+        CardRepository::applyCardFilters($qb, 'c', 'ra', 're', $regionSlug, $rarityId, $search);
 
         return $qb;
     }

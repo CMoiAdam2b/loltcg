@@ -54,22 +54,23 @@ class AppFixtures extends Fixture
             $manager->persist($potion);
         }
 
-        // 2. LES 5 RARETÉS (somme des taux = 100 %)
+        // 2. LES 5 RARETÉS (somme des taux = 100 %) + valeur de recyclage en pièces
         $raritiesData = [
-            'commune'    => ['Commune',    1, 55.0, '#9CA3AF'],
-            'rare'       => ['Rare',       2, 25.0, '#3B82F6'],
-            'epique'     => ['Épique',     3, 12.0, '#A855F7'],
-            'legendaire' => ['Légendaire', 4,  6.0, '#F59E0B'],
-            'mythique'   => ['Mythique',   5,  2.0, '#EF4444'],
+            'commune'    => ['Commune',    1, 55.0, '#9CA3AF',  10],
+            'rare'       => ['Rare',       2, 25.0, '#3B82F6',  25],
+            'epique'     => ['Épique',     3, 12.0, '#A855F7',  60],
+            'legendaire' => ['Légendaire', 4,  6.0, '#F59E0B', 150],
+            'mythique'   => ['Mythique',   5,  2.0, '#EF4444', 400],
         ];
 
         $rarities = [];
-        foreach ($raritiesData as $key => [$nom, $ordre, $taux, $hex]) {
+        foreach ($raritiesData as $key => [$nom, $ordre, $taux, $hex, $disenchantValue]) {
             $rarity = new Rarity();
             $rarity->setNom($nom)
                 ->setOrdre($ordre)
                 ->setTauxDrop($taux)
-                ->setCouleurHex($hex);
+                ->setCouleurHex($hex)
+                ->setDisenchantValue($disenchantValue);
             $manager->persist($rarity);
             $rarities[$key] = $rarity;
         }

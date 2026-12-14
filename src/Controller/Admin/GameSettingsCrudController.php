@@ -28,6 +28,10 @@ final class GameSettingsCrudController extends AbstractCrudController
         yield IntegerField::new('easyVictoryReward', 'Récompense victoire facile');
         yield IntegerField::new('normalVictoryReward', 'Récompense victoire normale');
         yield IntegerField::new('bossVictoryReward', 'Récompense victoire boss');
+        yield IntegerField::new('pvpVictoryReward', 'Récompense victoire PvP')
+            ->setHelp('Versée au vainqueur d’un duel (K.O., abandon ou inactivité adverse).');
+        yield IntegerField::new('pvpDefeatReward', 'Récompense défaite PvP')
+            ->setHelp('Versée au perdant uniquement s’il a combattu jusqu’au K.O. (pas en cas d’abandon ni d’inactivité).');
         yield IntegerField::new('manaRegenerationPercent', 'Régénération du mana par tour (%)');
         yield IntegerField::new('manaOnKill', 'Mana récupéré après une élimination');
         yield IntegerField::new('ultimateCooldownTurns', 'Tours de recharge par champion')

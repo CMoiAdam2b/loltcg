@@ -36,6 +36,13 @@ class Rarity
     private ?string $couleurHex = null;
 
     /**
+     * Pièces créditées au joueur lorsqu'il recycle un exemplaire en double de cette rareté.
+     */
+    #[ORM\Column(options: ['default' => 10])]
+    #[Assert\PositiveOrZero]
+    private int $disenchantValue = 10;
+
+    /**
      * @var Collection<int, Card>
      */
     #[ORM\OneToMany(targetEntity: Card::class, mappedBy: 'rarity')]
@@ -95,6 +102,18 @@ class Rarity
     public function setCouleurHex(string $couleurHex): static
     {
         $this->couleurHex = $couleurHex;
+
+        return $this;
+    }
+
+    public function getDisenchantValue(): int
+    {
+        return $this->disenchantValue;
+    }
+
+    public function setDisenchantValue(int $disenchantValue): static
+    {
+        $this->disenchantValue = $disenchantValue;
 
         return $this;
     }

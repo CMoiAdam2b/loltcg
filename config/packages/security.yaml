@@ -35,7 +35,7 @@ security:
     # Note: Only the *first* matching rule is applied
     access_control:
         - { path: ^/admin, roles: ROLE_ADMIN }
-        - { path: ^/(battle|decks|shop|collection)(/|$), roles: ROLE_USER }
+        - { path: ^/(battle|decks|shop|collection|story|pvp)(/|$), roles: ROLE_USER }
 
 when@test:
     security:

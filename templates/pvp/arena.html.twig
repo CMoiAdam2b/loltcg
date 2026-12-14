@@ -1,0 +1,544 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Duel PvP — Runeterra TCG{% endblock %}
+
+{% block body %}
+    <main
+        class="arena-page"
+        id="pvp-arena"
+        data-state-url="{{ path('app_pvp_state', {id: match.id}) }}"
+        data-action-url="{{ path('app_pvp_action', {id: match.id}) }}"
+        data-forfeit-url="{{ path('app_pvp_forfeit', {id: match.id}) }}"
+        data-claim-url="{{ path('app_pvp_claim_timeout', {id: match.id}) }}"
+        data-lobby-url="{{ path('app_pvp_lobby') }}"
+        data-csrf="{{ csrf_token('pvp_action_' ~ match.id) }}"
+        data-initial-view="{{ (initialView ?? null)|json_encode|e('html_attr') }}"
+    >
+        <header class="arena-topbar">
+            <div class="arena-team-badge">
+                <strong id="pvp-me-name">Toi</strong>
+                <span id="pvp-me-synergy" class="deck-synergy-badge" hidden></span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 0.35rem;">
+                <div class="arena-turn-indicator" id="pvp-turn-indicator">Chargement…</div>
+                <small id="pvp-countdown" style="color: var(--lol-text-muted);"></small>
+            </div>
+
+            <div class="arena-team-badge arena-team-badge--right">
+                <strong id="pvp-opponent-name">Adversaire</strong>
+                <span id="pvp-opponent-synergy" class="deck-synergy-badge" hidden></span>
+            </div>
+        </header>
+
+        <section class="arena-board">
+            <div class="arena-side">
+                <div class="arena-active-slot" id="pvp-me-active"></div>
+                <div class="arena-bench-label">Ton banc (clique sur un allié pour le faire entrer — consomme ton tour)</div>
+                <div class="arena-bench" id="pvp-me-bench"></div>
+            </div>
+
+            <div class="arena-center">
+                <div class="arena-vs">VS</div>
+
+                <div class="arena-controls">
+                    <button type="button" id="pvp-btn-attack" class="lol-btn lol-btn--open arena-action-btn" disabled>
+                        ⚔️ Attaque basique
+                        <small>Dégâts normaux</small>
+                    </button>
+
+                    <div class="arena-skill-row">
+                        <button type="button" id="pvp-btn-skill" class="lol-btn arena-action-btn" disabled>
+                            <span id="pvp-skill-name">Compétence (Q)</span>
+                            <small id="pvp-skill-detail"></small>
+                        </button>
+                        <button type="button" id="pvp-skill-info" class="arena-info-button" aria-label="Afficher la description de la compétence Q">i</button>
+                    </div>
+
+                    <div class="arena-skill-row">
+                        <button type="button" id="pvp-btn-ultimate" class="lol-btn arena-action-btn arena-action-btn--ult" disabled>
+                            <span id="pvp-ultimate-name">Ultime (R)</span>
+                            <small id="pvp-ultimate-detail"></small>
+                        </button>
+                        <button type="button" id="pvp-ultimate-info" class="arena-info-button" aria-label="Afficher la description de l’ultime R">i</button>
+                    </div>
+
+                    <div id="pvp-potions" class="arena-potion-actions" aria-label="Potions en inventaire"></div>
+
+                    <form method="post" action="{{ path('app_pvp_claim_timeout', {id: match.id}) }}" id="pvp-claim-form" hidden>
+                        <input type="hidden" name="_token" value="{{ csrf_token('pvp_action_' ~ match.id) }}">
+                        <button type="submit" class="lol-btn lol-btn--open arena-action-btn">
+                            ⏱️ Réclamer la victoire
+                            <small>L’adversaire n’a pas joué depuis 60 secondes</small>
+                        </button>
+                    </form>
+                </div>
+
+                <dialog id="pvp-skill-dialog" class="arena-skill-dialog" aria-labelledby="pvp-skill-dialog-title">
+                    <form method="dialog">
+                        <button type="submit" class="arena-skill-dialog__close" aria-label="Fermer">×</button>
+                    </form>
+                    <h2 id="pvp-skill-dialog-title"></h2>
+                    <p id="pvp-skill-dialog-text"></p>
+                </dialog>
+
+                <div class="arena-log-box">
+                    <div class="arena-log-title">Journal du duel</div>
+                    <ul class="arena-log-list" id="pvp-log"></ul>
+                </div>
+
+                <form
+                    method="post"
+                    action="{{ path('app_pvp_forfeit', {id: match.id}) }}"
+                    id="pvp-forfeit-form"
+                    style="width: 100%;"
+                >
+                    <input type="hidden" name="_token" value="{{ csrf_token('pvp_action_' ~ match.id) }}">
+                    <button type="submit" class="lol-btn lol-btn--danger" style="width: 100%;">Abandonner le duel</button>
+                </form>
+            </div>
+
+            <div class="arena-side">
+                <div class="arena-active-slot" id="pvp-opponent-active"></div>
+                <div class="arena-bench-label">Banc adverse</div>
+                <div class="arena-bench" id="pvp-opponent-bench"></div>
+            </div>
+        </section>
+
+        <div id="pvp-end-overlay" class="arena-end-overlay" hidden>
+            <div class="arena-end-card">
+                <h2 id="pvp-end-title"></h2>
+                <p id="pvp-end-subtitle"></p>
+                <div class="arena-end-actions">
+                    <a href="{{ path('app_pvp_lobby') }}" class="lol-btn lol-btn--open">Nouveau duel</a>
+                    <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle">Mes decks</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    {% include '_partials/safe_html_helpers.html.twig' %}
+
+    <script>
+        (() => {
+            const POLL_INTERVAL_MS = 2000;
+
+            const initPvpArena = () => {
+                const root = document.getElementById('pvp-arena');
+                if (!root || root.dataset.initialized === 'true') return;
+                root.dataset.initialized = 'true';
+
+                const { escapeHtml, safeImageUrl, safeColor } = window.LolTcgSafe;
+                const csrfToken = root.dataset.csrf;
+
+                const el = (id) => document.getElementById(id);
+                const turnIndicator = el('pvp-turn-indicator');
+                const countdownEl = el('pvp-countdown');
+                const meActive = el('pvp-me-active');
+                const opponentActive = el('pvp-opponent-active');
+                const meBench = el('pvp-me-bench');
+                const opponentBench = el('pvp-opponent-bench');
+                const logEl = el('pvp-log');
+                const btnAttack = el('pvp-btn-attack');
+                const btnSkill = el('pvp-btn-skill');
+                const btnUlt = el('pvp-btn-ultimate');
+                const potionsEl = el('pvp-potions');
+                const claimForm = el('pvp-claim-form');
+                const forfeitForm = el('pvp-forfeit-form');
+                const endOverlay = el('pvp-end-overlay');
+                const skillDialog = el('pvp-skill-dialog');
+
+                const potionIcons = { health: '♥', mana: '✦', shield: '🛡', damage: '⚔' };
+
+                let view = null;
+                let isBusy = false;
+                let pollTimer = null;
+                let countdownTimer = null;
+                let inactivityBase = 0;
+                let inactivityFetchedAt = Date.now();
+
+                /**
+                 * Point d'adaptation unique entre le JSON du serveur et l'affichage.
+                 */
+                const normalizeView = (raw) => {
+                    if (!raw || typeof raw !== 'object') return null;
+                    const state = raw.state && typeof raw.state === 'object' ? raw.state : raw;
+                    const me = raw.me ?? raw.you ?? raw.player ?? state.me ?? null;
+                    const opponent = raw.opponent ?? state.opponent ?? null;
+                    if (!me || !opponent || !Array.isArray(me.team) || !Array.isArray(opponent.team)) return null;
+
+                    let isMyTurn = raw.isMyTurn ?? raw.yourTurn ?? null;
+                    if (isMyTurn === null && raw.currentTurnUserId !== undefined && raw.viewerId !== undefined) {
+                        isMyTurn = raw.currentTurnUserId === raw.viewerId;
+                    }
+
+                    const timeoutSeconds = Number.isInteger(raw.timeoutSeconds) ? raw.timeoutSeconds : 60;
+                    let inactivitySeconds = raw.inactivitySeconds ?? raw.secondsSinceLastAction ?? null;
+                    if (inactivitySeconds === null && Number.isInteger(raw.inactivityRemaining)) {
+                        inactivitySeconds = Math.max(0, timeoutSeconds - raw.inactivityRemaining);
+                    }
+                    if (inactivitySeconds === null && raw.lastActionAt) {
+                        const last = Date.parse(raw.lastActionAt);
+                        inactivitySeconds = Number.isNaN(last) ? 0 : Math.max(0, Math.round((Date.now() - last) / 1000));
+                    }
+
+                    let youWon = raw.youWon ?? null;
+                    if (youWon === null && raw.winnerUserId !== undefined && raw.viewerId !== undefined) {
+                        youWon = raw.winnerUserId === raw.viewerId;
+                    }
+                    if (youWon === null && typeof raw.result === 'string') {
+                        youWon = raw.result === 'victory';
+                    }
+
+                    return {
+                        status: raw.status ?? 'ongoing',
+                        isMyTurn: Boolean(isMyTurn),
+                        turn: raw.turn ?? state.turn ?? 1,
+                        me,
+                        opponent,
+                        meName: raw.myName ?? me.name ?? 'Toi',
+                        opponentName: raw.opponentName ?? opponent.name ?? 'Adversaire',
+                        log: Array.isArray(raw.log) ? raw.log : (Array.isArray(state.log) ? state.log : []),
+                        inventory: Array.isArray(raw.inventory) ? raw.inventory : [],
+                        combatRules: raw.combatRules ?? state.combatRules ?? {},
+                        timeoutSeconds,
+                        inactivitySeconds: Number(inactivitySeconds ?? 0),
+                        canClaimTimeout: raw.canClaimTimeout ?? null,
+                        youWon,
+                        finishReason: raw.finishReason ?? null,
+                        reward: raw.reward ?? raw.yourReward ?? null,
+                        playerPieces: raw.playerPieces ?? null,
+                    };
+                };
+
+                const updateWallet = (pieces) => {
+                    const wallet = document.querySelector('[data-wallet-balance]');
+                    if (wallet && Number.isInteger(pieces)) wallet.textContent = `${pieces} pièces`;
+                };
+
+                const renderActiveCard = (fighter, sideLabel) => {
+                    if (!fighter) return '';
+                    const hpPct = Math.max(0, Math.round((fighter.hp / fighter.maxHp) * 100));
+                    const hpColor = hpPct > 50 ? '#10B981' : (hpPct > 25 ? '#F59E0B' : '#EF4444');
+                    const manaPct = fighter.maxMana > 0 ? Math.max(0, Math.round((fighter.mana / fighter.maxMana) * 100)) : 0;
+
+                    return `
+                        <div class="fighter-card ${!fighter.alive ? 'is-ko' : ''}" style="--rarity-color: ${safeColor(fighter.rarityColor)};">
+                            <span class="fighter-card__side">${escapeHtml(sideLabel)}</span>
+                            <span class="tcg-grid-card__region" style="--region-color: ${safeColor(fighter.regionColor)};">${escapeHtml(fighter.region)}</span>
+                            <img src="${safeImageUrl(fighter.image)}" alt="${escapeHtml(fighter.nom)}">
+                            <div class="fighter-card__hud">
+                                <span class="tcg-card__rarity">${escapeHtml(fighter.rarity)}</span>
+                                <div class="fighter-card__name">${escapeHtml(fighter.nom)}</div>
+                                <div class="fighter-hp-row"><span>PV</span><strong>${escapeHtml(fighter.hp)} / ${escapeHtml(fighter.maxHp)}</strong></div>
+                                <div class="fighter-hp-track"><div class="fighter-hp-fill" style="width: ${hpPct}%; background: ${hpColor};"></div></div>
+                                ${fighter.shield > 0 ? `<div class="fighter-shield-row">🛡 Bouclier <strong>${escapeHtml(fighter.shield)} PV</strong></div>` : ''}
+                                <div class="fighter-mana-row"><span>MANA</span><strong>${escapeHtml(fighter.mana)} / ${escapeHtml(fighter.maxMana)}</strong></div>
+                                <div class="fighter-mana-track"><div class="fighter-mana-fill" style="width: ${manaPct}%;"></div></div>
+                                <div class="fighter-bottom-row">
+                                    <span class="fighter-atk-pill">⚔️ ${escapeHtml(fighter.atk)} ATK</span>
+                                    <span>${escapeHtml(fighter.manaResource)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                };
+
+                const renderBench = (container, team, activeIndex, clickable) => {
+                    container.replaceChildren();
+                    team.forEach((fighter, idx) => {
+                        if (idx === activeIndex) return;
+                        const hpPct = Math.max(0, Math.round((fighter.hp / fighter.maxHp) * 100));
+                        const isClickable = clickable && fighter.alive;
+                        const node = document.createElement(isClickable ? 'button' : 'div');
+                        if (isClickable) node.type = 'button';
+                        node.className = `bench-card ${!fighter.alive ? 'is-ko' : ''} ${isClickable ? 'is-clickable' : ''}`;
+                        node.style.setProperty('--rarity-color', safeColor(fighter.rarityColor));
+                        node.innerHTML = `
+                            <img src="${safeImageUrl(fighter.image)}" alt="${escapeHtml(fighter.nom)}">
+                            <div class="bench-card__info">
+                                <strong>${escapeHtml(fighter.nom)}</strong>
+                                <small>${fighter.alive ? `${escapeHtml(fighter.hp)}/${escapeHtml(fighter.maxHp)} PV · ${escapeHtml(fighter.mana)}/${escapeHtml(fighter.maxMana)} mana` : 'K.O.'}</small>
+                                <div class="bench-hp-track"><div class="bench-hp-fill" style="width: ${hpPct}%;"></div></div>
+                            </div>
+                        `;
+                        if (isClickable) node.addEventListener('click', () => sendAction('switch', { targetIndex: idx }));
+                        container.appendChild(node);
+                    });
+                };
+
+                const renderPotions = (potions, activeMe, canPlay) => {
+                    potionsEl.replaceChildren();
+                    if (potions.length === 0) {
+                        const empty = document.createElement('small');
+                        empty.className = 'arena-potion-empty';
+                        empty.textContent = 'Aucune potion dans l’inventaire.';
+                        potionsEl.appendChild(empty);
+                        return;
+                    }
+                    potions.forEach((potion) => {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'lol-btn arena-action-btn arena-potion-action';
+                        button.disabled = !canPlay
+                            || (potion.effectType === 'health' && activeMe.hp >= activeMe.maxHp)
+                            || (potion.effectType === 'mana' && activeMe.mana >= activeMe.maxMana);
+                        button.title = potion.description || '';
+                        const name = document.createElement('span');
+                        name.textContent = `${potionIcons[potion.effectType] || '🧪'} ${potion.name}`;
+                        const details = document.createElement('small');
+                        details.textContent = `${potion.effectLabel} ${potion.effectPercent} % · Stock : ${potion.quantity}`;
+                        button.append(name, details);
+                        button.addEventListener('click', () => sendAction('use_potion', { potionId: potion.id }));
+                        potionsEl.appendChild(button);
+                    });
+                };
+
+                const showDamagePopup = (slotEl, amount) => {
+                    const card = slotEl.querySelector('.fighter-card');
+                    if (card) {
+                        card.classList.remove('is-hit');
+                        void card.offsetWidth;
+                        card.classList.add('is-hit');
+                    }
+                    const pop = document.createElement('div');
+                    pop.className = 'damage-popup';
+                    pop.textContent = `-${amount}`;
+                    slotEl.appendChild(pop);
+                    setTimeout(() => pop.remove(), 950);
+                };
+
+                const activeOf = (side) => side.team[side.activeIndex] ?? side.team.find((f) => f.alive) ?? side.team[0];
+
+                const animateDiff = (previous, next) => {
+                    if (!previous) return;
+                    const prevMe = activeOf(previous.me);
+                    const nextMe = activeOf(next.me);
+                    if (prevMe && nextMe && prevMe.id === nextMe.id && nextMe.hp < prevMe.hp) {
+                        showDamagePopup(meActive, prevMe.hp - nextMe.hp);
+                    }
+                    const prevOpp = activeOf(previous.opponent);
+                    const nextOpp = activeOf(next.opponent);
+                    if (prevOpp && nextOpp && prevOpp.id === nextOpp.id && nextOpp.hp < prevOpp.hp) {
+                        showDamagePopup(opponentActive, prevOpp.hp - nextOpp.hp);
+                    }
+                };
+
+                const renderCountdown = () => {
+                    if (!view || view.status !== 'ongoing') {
+                        countdownEl.textContent = '';
+                        claimForm.hidden = true;
+                        return;
+                    }
+                    const elapsed = inactivityBase + Math.floor((Date.now() - inactivityFetchedAt) / 1000);
+                    const remaining = Math.max(0, view.timeoutSeconds - elapsed);
+
+                    if (view.isMyTurn) {
+                        countdownEl.textContent = `Temps restant avant forfait réclamable : ${remaining} s`;
+                        claimForm.hidden = true;
+                    } else {
+                        countdownEl.textContent = remaining > 0
+                            ? `Inactivité de l’adversaire : réclamation possible dans ${remaining} s`
+                            : 'L’adversaire est inactif : tu peux réclamer la victoire.';
+                        claimForm.hidden = view.canClaimTimeout === null ? remaining > 0 : !view.canClaimTimeout;
+                    }
+                };
+
+                const render = () => {
+                    if (!view) return;
+                    const activeMe = activeOf(view.me);
+                    const activeOpp = activeOf(view.opponent);
+                    const rules = view.combatRules;
+
+                    el('pvp-me-name').textContent = view.meName;
+                    el('pvp-opponent-name').textContent = view.opponentName;
+                    [['pvp-me-synergy', view.me.synergy], ['pvp-opponent-synergy', view.opponent.synergy]].forEach(([id, synergy]) => {
+                        const badge = el(id);
+                        badge.hidden = !synergy;
+                        if (synergy) badge.textContent = `⚡ ${synergy} (+${rules.synergyAttackBonusPercent ?? 0}% ATK)`;
+                    });
+
+                    if (view.status === 'ongoing') {
+                        turnIndicator.textContent = view.isMyTurn
+                            ? `À TON TOUR · ${view.turn}`
+                            : `TOUR DE ${String(view.opponentName).toUpperCase()}`;
+                        turnIndicator.style.color = view.isMyTurn ? 'var(--lol-cyan)' : 'var(--lol-gold)';
+                    } else {
+                        turnIndicator.textContent = 'DUEL TERMINÉ';
+                    }
+
+                    meActive.innerHTML = renderActiveCard(activeMe, 'TON CHAMPION');
+                    opponentActive.innerHTML = renderActiveCard(activeOpp, 'ADVERSAIRE');
+
+                    const canPlay = view.status === 'ongoing' && view.isMyTurn && !isBusy && activeMe?.alive;
+                    renderBench(meBench, view.me.team, view.me.activeIndex, canPlay);
+                    renderBench(opponentBench, view.opponent.team, view.opponent.activeIndex, false);
+
+                    const cooldown = activeMe.ultimateCooldownRemaining || 0;
+                    const canUlt = activeMe.mana >= activeMe.ultimate.cost && cooldown === 0;
+                    btnAttack.disabled = !canPlay;
+                    btnSkill.disabled = !canPlay || activeMe.mana < activeMe.basicSkill.cost;
+                    btnUlt.disabled = !canPlay || !canUlt;
+                    btnUlt.classList.toggle('is-ready', Boolean(canPlay && canUlt));
+                    renderPotions(view.inventory, activeMe, canPlay);
+
+                    const fmt = (percent) => ((percent ?? 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+                    el('pvp-skill-name').textContent = `🌀 ${activeMe.basicSkill.name} (Q)`;
+                    el('pvp-skill-detail').textContent = `${activeMe.basicSkill.cost} mana · dégâts x${fmt(rules.basicSkillDamagePercent)}`;
+                    el('pvp-ultimate-name').textContent = `🔥 ${activeMe.ultimate.name} (R)`;
+                    el('pvp-ultimate-detail').textContent = `${activeMe.ultimate.cost} mana · dégâts x${fmt(rules.ultimateDamagePercent)}`
+                        + (cooldown > 0 ? ` · recharge : ${cooldown} tour(s)` : '');
+
+                    logEl.replaceChildren();
+                    view.log.forEach((line) => {
+                        const li = document.createElement('li');
+                        li.textContent = line;
+                        logEl.appendChild(li);
+                    });
+
+                    forfeitForm.hidden = view.status !== 'ongoing';
+                    renderCountdown();
+
+                    if (view.status === 'finished' || view.status === 'cancelled') {
+                        endOverlay.hidden = false;
+                        const title = el('pvp-end-title');
+                        const subtitle = el('pvp-end-subtitle');
+                        if (view.status === 'cancelled') {
+                            title.textContent = 'DUEL ANNULÉ';
+                            title.style.color = 'var(--lol-text-muted)';
+                            subtitle.textContent = 'Ce duel a été annulé.';
+                        } else {
+                            title.textContent = view.youWon ? '🏆 VICTOIRE !' : '☠️ DÉFAITE';
+                            title.style.color = view.youWon ? 'var(--lol-cyan)' : 'var(--lol-danger)';
+                            const reward = Number.isInteger(view.reward) ? ` Tu gagnes ${view.reward} pièces.` : '';
+                            subtitle.textContent = view.youWon
+                                ? `Tu as vaincu ${view.opponentName} !${reward}`
+                                : `${view.opponentName} l’a emporté.${reward}`;
+                        }
+                        updateWallet(view.playerPieces);
+                    }
+                };
+
+                const applyRaw = (raw) => {
+                    const next = normalizeView(raw);
+                    if (!next) return;
+                    const previous = view;
+                    view = next;
+                    inactivityBase = next.inactivitySeconds;
+                    inactivityFetchedAt = Date.now();
+                    render();
+                    animateDiff(previous, next);
+                    if (next.status !== 'ongoing') stopPolling();
+                };
+
+                const poll = async () => {
+                    if (isBusy) return;
+                    try {
+                        const res = await fetch(root.dataset.stateUrl, { headers: { Accept: 'application/json' } });
+                        if (!res.ok || isBusy) return;
+                        applyRaw(await res.json());
+                    } catch {
+                        countdownEl.textContent = 'Connexion instable, nouvelle tentative…';
+                    }
+                };
+
+                const stopPolling = () => {
+                    clearInterval(pollTimer);
+                    pollTimer = null;
+                };
+
+                const postJson = async (url, body) => {
+                    const formBody = body === null;
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': csrfToken,
+                            Accept: 'application/json',
+                            ...(formBody ? {} : { 'Content-Type': 'application/json' }),
+                        },
+                        body: formBody ? new URLSearchParams({ _token: csrfToken }) : JSON.stringify(body),
+                    });
+                    let data = null;
+                    try {
+                        data = await res.json();
+                    } catch {
+                        data = null;
+                    }
+                    return { ok: res.ok, data };
+                };
+
+                const sendAction = async (action, extra = {}) => {
+                    if (isBusy || !view || view.status !== 'ongoing' || !view.isMyTurn) return;
+                    isBusy = true;
+                    render();
+                    try {
+                        const { ok, data } = await postJson(root.dataset.actionUrl, { action, ...extra });
+                        if (!ok) {
+                            alert(data?.error || data?.detail || 'Action impossible.');
+                        } else {
+                            isBusy = false;
+                            applyRaw(data);
+                        }
+                    } catch {
+                        alert('Erreur de communication avec le serveur.');
+                    }
+                    isBusy = false;
+                    render();
+                    if (!view || view.status === 'ongoing') poll();
+                };
+
+                const interceptForm = (form, confirmMessage) => {
+                    form.addEventListener('submit', async (event) => {
+                        event.preventDefault();
+                        if (isBusy || (confirmMessage && !confirm(confirmMessage))) return;
+                        isBusy = true;
+                        try {
+                            const { ok, data } = await postJson(form.action, null);
+                            if (!ok) alert(data?.error || 'Action impossible.');
+                        } catch {
+                            alert('Erreur de communication avec le serveur.');
+                        }
+                        isBusy = false;
+                        poll();
+                    });
+                };
+
+                const showSkill = (key) => {
+                    if (!view) return;
+                    const skill = activeOf(view.me)[key];
+                    el('pvp-skill-dialog-title').textContent = skill.name;
+                    el('pvp-skill-dialog-text').textContent = skill.description || 'Aucune description disponible.';
+                    skillDialog.showModal();
+                };
+
+                btnAttack.addEventListener('click', () => sendAction('attack'));
+                btnSkill.addEventListener('click', () => sendAction('skill'));
+                btnUlt.addEventListener('click', () => sendAction('ultimate'));
+                el('pvp-skill-info').addEventListener('click', () => showSkill('basicSkill'));
+                el('pvp-ultimate-info').addEventListener('click', () => showSkill('ultimate'));
+                interceptForm(forfeitForm, 'Abandonner ce duel ? Tu ne recevras aucune récompense.');
+                interceptForm(claimForm, null);
+
+                try {
+                    applyRaw(JSON.parse(root.dataset.initialView));
+                } catch {
+                    // Pas d'état initial : le premier polling s'en charge.
+                }
+
+                pollTimer = setInterval(poll, POLL_INTERVAL_MS);
+                countdownTimer = setInterval(renderCountdown, 1000);
+                window.addEventListener('pagehide', () => {
+                    stopPolling();
+                    clearInterval(countdownTimer);
+                }, { once: true });
+                poll();
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initPvpArena, { once: true });
+            } else {
+                initPvpArena();
+            }
+        })();
+    </script>
+{% endblock %}

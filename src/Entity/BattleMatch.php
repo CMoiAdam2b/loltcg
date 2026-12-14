@@ -7,6 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: BattleMatchRepository::class)]
 #[ORM\Index(name: 'idx_battle_match_user', columns: ['user_id'])]
+#[ORM\Index(name: 'IDX_BATTLE_MATCH_STORY_STAGE', columns: ['story_stage_id'])]
 class BattleMatch
 {
     #[ORM\Id]
@@ -17,6 +18,11 @@ class BattleMatch
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?User $user = null;
+
+    /** Étape du mode Histoire jouée (null = Arène libre). */
+    #[ORM\ManyToOne(targetEntity: StoryStage::class)]
+    #[ORM\JoinColumn(name: 'story_stage_id', nullable: true, onDelete: 'SET NULL')]
+    private ?StoryStage $storyStage = null;
 
     #[ORM\Column(length: 30)]
     private string $difficulty = 'Facile';
@@ -51,6 +57,18 @@ class BattleMatch
     public function setUser(User $user): static
     {
         $this->user = $user;
+
+        return $this;
+    }
+
+    public function getStoryStage(): ?StoryStage
+    {
+        return $this->storyStage;
+    }
+
+    public function setStoryStage(?StoryStage $storyStage): static
+    {
+        $this->storyStage = $storyStage;
 
         return $this;
     }

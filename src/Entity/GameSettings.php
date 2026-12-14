@@ -37,6 +37,14 @@ class GameSettings
     private int $bossVictoryReward = 75;
 
     #[ORM\Column]
+    #[Assert\Range(min: 0, max: 100000)]
+    private int $pvpVictoryReward = 50;
+
+    #[ORM\Column]
+    #[Assert\Range(min: 0, max: 100000)]
+    private int $pvpDefeatReward = 10;
+
+    #[ORM\Column]
     #[Assert\Range(min: 0, max: 100)]
     private int $manaRegenerationPercent = 10;
 
@@ -189,6 +197,30 @@ class GameSettings
     public function setBossVictoryReward(int $bossVictoryReward): static
     {
         $this->bossVictoryReward = $bossVictoryReward;
+
+        return $this;
+    }
+
+    public function getPvpVictoryReward(): int
+    {
+        return $this->pvpVictoryReward;
+    }
+
+    public function setPvpVictoryReward(int $pvpVictoryReward): static
+    {
+        $this->pvpVictoryReward = $pvpVictoryReward;
+
+        return $this;
+    }
+
+    public function getPvpDefeatReward(): int
+    {
+        return $this->pvpDefeatReward;
+    }
+
+    public function setPvpDefeatReward(int $pvpDefeatReward): static
+    {
+        $this->pvpDefeatReward = $pvpDefeatReward;
 
         return $this;
     }

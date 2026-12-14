@@ -1,0 +1,176 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}PvP 1v1 — Runeterra TCG{% endblock %}
+
+{% block body %}
+    {% set decks = decks ?? [] %}
+    {% set activeMatch = activeMatch ?? null %}
+
+    <main class="collection-page" id="pvp-lobby">
+        <header class="collection-header">
+            <div>
+                <h1>Arène PvP 1v1</h1>
+                <p class="collection-subtitle">
+                    Affronte un autre invocateur au tour par tour avec ton deck de 4 champions.
+                    Si ton adversaire ne joue pas pendant 60 secondes, tu peux réclamer la victoire.
+                </p>
+            </div>
+            <a href="{{ path('app_deck_index') }}" class="lol-btn lol-btn--subtle">Mes decks</a>
+        </header>
+
+        {% if activeMatch and activeMatch.status == 'waiting' %}
+            <section
+                class="deck-card"
+                id="pvp-waiting-panel"
+                data-state-url="{{ path('app_pvp_state', {id: activeMatch.id}) }}"
+                data-arena-url="{{ path('app_pvp_arena', {id: activeMatch.id}) }}"
+                style="max-width: 640px; margin: 0 auto; text-align: center; align-items: center;"
+            >
+                <h2 class="deck-card__title">Ta partie privée est créée</h2>
+                <p class="collection-subtitle" id="pvp-waiting-status">
+                    Partage ce code avec l'autre joueur. L'arène s'ouvrira automatiquement dès qu'il rejoint.
+                </p>
+                {% if activeMatch.inviteCode %}
+                    <div style="display: flex; align-items: center; gap: 0.75rem; justify-content: center; margin: 1rem 0;">
+                        <code id="pvp-invite-code" style="font-size: 1.8rem; letter-spacing: 0.2rem;">{{ activeMatch.inviteCode }}</code>
+                        <button type="button" class="lol-btn lol-btn--subtle" id="pvp-copy-code">Copier le code</button>
+                    </div>
+                {% else %}
+                    <p class="collection-subtitle">Cette ancienne partie n'a pas de code. Annule-la puis crée une nouvelle partie.</p>
+                {% endif %}
+                <div class="collection-progress-track" style="width: 100%;">
+                    <div class="collection-progress-fill" id="pvp-waiting-bar" style="width: 15%;"></div>
+                </div>
+                <form method="post" action="{{ path('app_pvp_cancel', {id: activeMatch.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('pvp_cancel_' ~ activeMatch.id) }}">
+                    <button type="submit" class="lol-btn lol-btn--danger">Annuler la partie</button>
+                </form>
+            </section>
+        {% elseif activeMatch and activeMatch.status == 'ongoing' %}
+            <section class="deck-card" style="max-width: 640px; margin: 0 auto; text-align: center; align-items: center;">
+                <h2 class="deck-card__title">Un duel est en cours</h2>
+                <p class="collection-subtitle">Termine ou abandonne ce duel avant d'en lancer un autre.</p>
+                <a href="{{ path('app_pvp_arena', {id: activeMatch.id}) }}" class="lol-btn lol-btn--open">
+                    Retourner dans l'arène
+                </a>
+            </section>
+        {% elseif decks is empty %}
+            <div class="collection-empty">
+                <p>Il te faut un deck complet de 4 champions pour entrer dans l'arène PvP.</p>
+                <a href="{{ path('app_deck_new') }}" class="lol-btn lol-btn--open">Créer un deck</a>
+            </div>
+        {% else %}
+            <section class="decks-grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); max-width: 1000px; margin: 0 auto;">
+                <form method="post" action="{{ path('app_pvp_create') }}" class="deck-card" id="pvp-create-form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('pvp_create') }}">
+                    <h2 class="deck-card__title">Créer une partie</h2>
+                    <p class="collection-subtitle">Choisis ton deck, puis partage le code généré avec ton adversaire.</p>
+                    <div class="lol-form-group">
+                        <label for="pvp-create-deck">Ton deck</label>
+                        <select name="deck" id="pvp-create-deck" class="lol-input" required>
+                            {% for deck in decks %}
+                                <option value="{{ deck.id }}">{{ deck.nom }} — {{ deck.cards|map(c => c.nom)|join(', ') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="lol-btn lol-btn--open" style="width: 100%;">
+                        Créer le salon privé
+                    </button>
+                </form>
+
+                <form method="post" action="{{ path('app_pvp_join') }}" class="deck-card" id="pvp-join-form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('pvp_join') }}">
+                    <h2 class="deck-card__title">Rejoindre une partie</h2>
+                    <p class="collection-subtitle">Saisis le code reçu et choisis le deck que tu utiliseras.</p>
+                    <div class="lol-form-group">
+                        <label for="pvp-invite-input">Code de la partie</label>
+                        <input
+                            type="text"
+                            name="code"
+                            id="pvp-invite-input"
+                            class="lol-input"
+                            minlength="8"
+                            maxlength="8"
+                            pattern="[A-HJ-NP-Za-hj-np-z2-9]{8}"
+                            autocomplete="off"
+                            autocapitalize="characters"
+                            required
+                        >
+                    </div>
+                    <div class="lol-form-group">
+                        <label for="pvp-join-deck">Ton deck</label>
+                        <select name="deck" id="pvp-join-deck" class="lol-input" required>
+                            {% for deck in decks %}
+                                <option value="{{ deck.id }}">{{ deck.nom }} — {{ deck.cards|map(c => c.nom)|join(', ') }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="lol-btn lol-btn--open" style="width: 100%;">
+                        Rejoindre avec le code
+                    </button>
+                </form>
+            </section>
+        {% endif %}
+    </main>
+
+    <script>
+        (() => {
+            const initLobby = () => {
+                const panel = document.getElementById('pvp-waiting-panel');
+                if (!panel || panel.dataset.initialized === 'true') return;
+                panel.dataset.initialized = 'true';
+
+                const stateUrl = panel.dataset.stateUrl;
+                const arenaUrl = panel.dataset.arenaUrl;
+                const statusEl = document.getElementById('pvp-waiting-status');
+                const barEl = document.getElementById('pvp-waiting-bar');
+                const codeEl = document.getElementById('pvp-invite-code');
+                const copyButton = document.getElementById('pvp-copy-code');
+                let ticks = 0;
+                let timer = null;
+
+                if (copyButton && codeEl) {
+                    copyButton.addEventListener('click', async () => {
+                        try {
+                            await navigator.clipboard.writeText(codeEl.textContent.trim());
+                            statusEl.textContent = 'Code copié. Envoie-le à ton adversaire.';
+                        } catch {
+                            statusEl.textContent = 'Copie impossible ici : sélectionne le code pour le copier.';
+                        }
+                    });
+                }
+
+                const poll = async () => {
+                    ticks += 1;
+                    barEl.style.width = `${15 + ((ticks * 12) % 85)}%`;
+
+                    try {
+                        const res = await fetch(stateUrl, { headers: { Accept: 'application/json' } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+
+                        if (data.status === 'ongoing' || data.status === 'finished') {
+                            clearInterval(timer);
+                            statusEl.textContent = 'Adversaire trouvé ! Entrée dans l’arène…';
+                            window.location.assign(arenaUrl);
+                        } else if (data.status === 'cancelled') {
+                            clearInterval(timer);
+                            window.location.reload();
+                        }
+                    } catch {
+                        statusEl.textContent = 'Connexion instable, nouvelle tentative…';
+                    }
+                };
+
+                timer = setInterval(poll, 2000);
+                poll();
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initLobby, { once: true });
+            } else {
+                initLobby();
+            }
+        })();
+    </script>
+{% endblock %}
